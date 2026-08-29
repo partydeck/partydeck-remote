@@ -1,5 +1,8 @@
+type State = "waiting" | "rtc" | "connecting" | "ready";
+
 export class Session {
-    socket = $state<WebSocket>();
+    channel = $state<RTCDataChannel>();
+    state = $state<State>("waiting");
 
     private getWsUrl({ code, offer }: { code: string; offer: string }): URL {
         const url = new URL(window.location.toString());
@@ -13,9 +16,8 @@ export class Session {
     // https://excalidraw.com/#room=9089cdc3935c3faa745b,hbk3KanDTHnLT0_QXW9iGA
 
     async init(code: string) {
-        const rpc = new RTCPeerConnection({
-            // Recommended for libdatachannel
-            bundlePolicy: "max-bundle",
+        const rtc = new RTCPeerConnection({
+            // bundlePolicy: "max-bundle",
             iceServers: [
                 {
                     urls: [
@@ -27,19 +29,23 @@ export class Session {
             ],
         });
 
-        const offer = await rpc.createOffer();
-        await rpc.setLocalDescription(offer);
+        rtc.createDataChannel("DUMMY"); // I have no idea. I cant create the offer without some stream, but making the control stream early doesnt work.
+
+        const offer = await rtc.createOffer();
+        await rtc.setLocalDescription(offer);
+
+        console.log("Webrtc starting... waiting on ICE.");
 
         await new Promise<RTCSessionDescription>((res, rej) => {
-            rpc.onicegatheringstatechange = (ev) => {
-                if (rpc.iceGatheringState === "complete") {
-                    const answer = rpc.localDescription;
+            rtc.onicegatheringstatechange = (ev) => {
+                if (rtc.iceGatheringState === "complete") {
+                    const answer = rtc.localDescription;
                     if (answer == null) return rej("idfk what happened");
                     res(answer);
                 }
             };
-            rpc.onconnectionstatechange = (evt) => {
-                switch (rpc.connectionState) {
+            rtc.onconnectionstatechange = (evt) => {
+                switch (rtc.connectionState) {
                     case "disconnected":
                     case "closed":
                     case "failed":
@@ -50,38 +56,104 @@ export class Session {
             };
         });
 
+        console.log("ICE completed!");
+
         const wsUrl = this.getWsUrl({
             code,
             offer: JSON.stringify({ type: offer.type, sdp: offer.sdp }),
         });
+
+        console.log("Connecting websocket! - Waiting ws connection answer");
         const ws = new WebSocket(wsUrl);
-        this.socket = ws;
 
-        ws.onmessage = async (event) => {
-            const data: DataMessage = JSON.parse(event.data);
+        const answer = await new Promise<string>((res, rej) => {
+            ws.onmessage = async (event) => {
+                console.log(event);
+                const data: { type: "answer"; answer: string } = JSON.parse(
+                    event.data,
+                );
 
-            if (data.type != "answer") return;
-            console.log(data);
-            switch (data.type) {
-                case "answer": {
-                    break;
+                if (data.type != "answer") {
+                    rej("Bad response :(");
                 }
-            }
-        };
+                switch (data.type) {
+                    case "answer": {
+                        res(data.answer);
+                        break;
+                    }
+                }
+            };
+            setTimeout(() => rej("Timeout connecting"), 50000);
+        }).finally(() => {
+            ws.close();
+        });
+
+        console.log("Connecting RTC.");
+
+        // Connect to the answer by setting remote RTC and waiting for it to finish connecting.
+
+        await rtc.setRemoteDescription(JSON.parse(answer));
+
+        console.log("Connected to remote!");
+        console.log("Waiting for control channel");
+
+        let channel = rtc.createDataChannel("control_channel");
+        // channel.onmessage = () =>
+        await new Promise<void>((res, rej) => {
+            let statusInterval: number;
+
+            channel.onerror = channel.onclose = () => {
+                this.channel = undefined;
+
+                if (statusInterval != undefined) {
+                    clearInterval(statusInterval);
+                }
+
+                rej();
+            };
+            channel.onopen = () => {
+                this.channel = channel;
+
+                statusInterval = setInterval(() => {
+                    channel.send(JSON.stringify({ type: "status" }));
+                });
+
+                res();
+            };
+        });
+        // await kys;
+
+        console.log("Connected :D!");
     }
 }
 
-type DataAnswer = {
-    type: "answer";
-    answer: string;
+type StatusMessage = { type: "status" };
+type SelectMessage = { type: "select"; id?: number };
+type KeyboardInputMessage = {
+    type: "keyboard_input";
+    key: number;
+    pressed: boolean;
 };
-
-type DataFailure = {
-    type: "failure";
-    error: string;
+type MouseInputMessage = {
+    type: "mouse_input";
+    primary: boolean;
+    secondary: boolean;
+    tertiary: boolean;
+    dx: number;
+    dy: number;
+    scroll: number;
 };
-
-type DataMessage = DataAnswer | DataFailure;
+type ControllerInputMessage = {
+    type: "controller_input";
+    buttons: number;
+    axis: [number, number, number, number, number, number];
+};
+type RTCClientMessage =
+    | StatusMessage
+    | SelectMessage
+    | KeyboardInputMessage
+    | MouseInputMessage
+    | ControllerInputMessage;
 
 export let session = new Session();
 
@@ -153,7 +225,7 @@ export async function makeOfferAndWaitForAnswer(
 
   // Data channel must be created by the offerer if you want it in the offer SDP.
   // (Your answerer file can still use ondatachannel; but the channel must exist.)
-  const dc = pc.createDataChannel("rpc", { ordered: true });
+  const dc = pc.createDataChannel("rtc", { ordered: true });
 
   dc.onopen = () => {
     // Your other file can also wire this up; leaving minimal here.

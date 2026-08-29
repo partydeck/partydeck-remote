@@ -1,6 +1,6 @@
 {
     "$schema": "node_modules/wrangler/config-schema.json",
-    "name": "partydeck-webrtc",
+    "name": "partydeck-rtc",
     "compatibility_date": "2025-09-27",
     "durable_objects": {
         "bindings": [
@@ -11,5 +11,4 @@
             },
         ],
     },
-    "pages_build_output_dir": "dist",
 }
