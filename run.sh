@@ -22,21 +22,21 @@ tmux new-session \
     -s "$SESSION" \
     -n "frontend-proxy" \
     -c "$ROOT/frontend" \
-    'deno x wrangler pages dev --proxy 5173'
+    'deno x wrangler pages dev --proxy 5173; echo "This died"; read'
 
 # Add the frontend development window.
 tmux new-window \
     -t "$SESSION" \
     -n "frontend-dev" \
     -c "$ROOT/frontend" \
-    'deno task dev'
+    'deno task dev; echo "This died"; read'
 
 # Add the backend development window.
 tmux new-window \
     -t "$SESSION" \
     -n "backend" \
     -c "$ROOT/backend" \
-    'deno x wrangler dev'
+    'deno x wrangler dev; echo "This died"; read'
 
 # Start on the frontend development window.
 tmux select-window -t "$SESSION:frontend-dev"

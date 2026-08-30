@@ -1,8 +1,19 @@
-type State = "waiting" | "rtc" | "connecting" | "ready";
+type State = 
+    {status: "preconnect"} |
+    {status: "ICE"} |
+    {status: "websocket-connect"} |
+    {status: "websocket-response"} |
+    {status: "RTC"} |
+    {status: "control"} |
+    {status: "status"} |
+    {status: "start"} |
+    {status: "ready", "remote": StatusStartedResponse} |
+    {status: "failed", "message": string} ;
 
 export class Session {
     channel = $state<RTCDataChannel>();
-    state = $state<State>("waiting");
+    state = $state<State>({status: "preconnect"});
+    remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
 
     private getWsUrl({ code, offer }: { code: string; offer: string }): URL {
         const url = new URL(window.location.toString());
@@ -16,6 +27,7 @@ export class Session {
     // https://excalidraw.com/#room=9089cdc3935c3faa745b,hbk3KanDTHnLT0_QXW9iGA
 
     async init(code: string) {
+        this.remoteStatus = undefined;
         const rtc = new RTCPeerConnection({
             // bundlePolicy: "max-bundle",
             iceServers: [
@@ -23,27 +35,22 @@ export class Session {
                     urls: [
                         "stun:stun.l.google.com:19302",
                         "stun:stun1.l.google.com:19302",
+                        "stun:stun2.l.google.com:19302",
+                        "stun:stun3.l.google.com:19302",
+                        "stun:stun4.l.google.com:19302",
                     ],
                 },
-                { urls: ["stun:stun.services.mozilla.com:3478"] },
+                { urls: ["stun:stun.moonlight-stream.org:3478"] },
+                { urls: ["stun:stun.voip.blackberry.com:3478"] },
+                { urls: ["stun:stun.nextcloud.com:443"] },
+                { urls: ["stun:global.stun.twilio.com:3478"] }
             ],
         });
         rtc.ondatachannel = console.warn;
 
-        let a = rtc.createDataChannel("AAA"); // TODO fix.
-        a.onopen = () => {
-            console.log("A");
-            a.send("{'type': 'status'}");
-        };
-        a.onmessage = console.warn;
-
-        const offer = await rtc.createOffer();
-        await rtc.setLocalDescription(offer);
-
-        console.log("Webrtc starting... waiting on ICE.");
-
-        await new Promise<RTCSessionDescription>((res, rej) => {
+        let ice_gathering_finished = new Promise<RTCSessionDescription>((res, rej) => {
             rtc.onicegatheringstatechange = (ev) => {
+                console.log(rtc.iceGatheringState);
                 if (rtc.iceGatheringState === "complete") {
                     const answer = rtc.localDescription;
                     if (answer == null) return rej("idfk what happened");
@@ -51,6 +58,7 @@ export class Session {
                 }
             };
             rtc.onconnectionstatechange = (evt) => {
+                // console.log("Connection updated");
                 switch (rtc.connectionState) {
                     case "disconnected":
                     case "closed":
@@ -61,6 +69,67 @@ export class Session {
                 }
             };
         });
+
+        rtc.onicecandidate = (event) => {
+            if (event.candidate) {
+                console.log("ICE candidate:", event.candidate.candidate);
+            } else {
+                console.log("All ICE candidates gathered");
+            }
+        };
+
+        let channel = rtc.createDataChannel("control_channel", {negotiated: true, id: 42}); // TODO fix.
+        let channelStart = new Promise<void>((res, rej) => {
+            let statusInterval: number;
+
+
+            let fail_cb = () => {
+                this.channel = undefined;
+
+                if (statusInterval != undefined) {
+                    clearInterval(statusInterval);
+                }
+                console.log("Disconnected!");
+
+                rej();
+            };
+            channel.onerror = channel.onclose = fail_cb;
+            rtc.addEventListener("connectionstatechange", () => {
+                switch (rtc.connectionState) {
+                    case "disconnected":
+                    case "closed":
+                    case "failed":
+                        this.remoteStatus = undefined;
+                        fail_cb();
+                    default:
+                        break;
+                } 
+            });
+
+            channel.onopen = () => {
+                console.log("Local channel open!");
+                this.channel = channel;
+
+                statusInterval = setInterval(() => {
+                    channel.send(JSON.stringify({ type: "status" }));
+                }, 500);
+
+                res();
+            };
+        });
+
+        channel.onmessage = (ev) => {
+            this.channelOnMessage(JSON.parse(ev.data))
+        }
+
+        // rtc.createDataChannel(""); // Required to open a connection. if no other channels exist.
+
+        const offer = await rtc.createOffer();
+        await rtc.setLocalDescription(offer);
+
+        console.log("Webrtc starting... waiting on ICE.");
+
+        await ice_gathering_finished;
 
         console.log("ICE completed!");
 
@@ -102,56 +171,28 @@ export class Session {
 
         console.log("Connected to remote!");
         console.log("Waiting for control channel");
+;
+        await channelStart;
 
-        let b = rtc.createDataChannel("control_channel"); // TODO fix.
-        b.onopen = () => {
-            console.log("B");
-            b.send("{'type': 'status'}");
-        };
-        b.onmessage = console.log;
-
-        let c = rtc.createDataChannel("BBBB"); // TODO fix.
-        c.onopen = () => {
-            console.log("C");
-            c.send("{'type': 'status'}");
-        };
-        c.onmessage = console.warn;
-
-        // let channel = rtc.createDataChannel("control_channel");
-        // channel.onmessage = console.log;
-
-        // await new Promise<void>((res, rej) => {
-        //     let statusInterval: number;
-
-        //     channel.onerror = channel.onclose = () => {
-        //         this.channel = undefined;
-
-        //         if (statusInterval != undefined) {
-        //             clearInterval(statusInterval);
-        //         }
-
-        //         rej();
-        //     };
-        //     channel.onopen = () => {
-        //         console.log("Local channel open!");
-        //         this.channel = channel;
-
-        //         statusInterval = setInterval(() => {
-        //             console.log(
-        //                 "Hello Console. I am sending this message to let you know that i am sending another message. You're basically being CC'd right now. Im gonna ",
-        //             );
-        //             channel.send(JSON.stringify({ type: "status" }));
-        //         }, 1000);
-
-        //         res();
-        //     };
-        // });
-
-        console.log("Connected :D!");
+        console.log("Connected, waiting for status update");
     }
 
-    async channelOnMessage(this: RTCDataChannel, ev: MessageEvent<any>) {
-        console.log(ev);
+    async channelOnMessage(message: RTCServerResponse) {
+        switch (message.type) {
+            case "status_started":
+                this.remoteStatus = message;
+                // console.log("started", message.has_controller_support);
+                break;
+
+            case "status_not_started":
+                this.remoteStatus = undefined;
+                // console.log("Not started")
+                break;
+        
+            default:
+                break;
+        }
+        // console.log(message);
     }
 }
 
@@ -182,5 +223,21 @@ type RTCClientMessage =
     | KeyboardInputMessage
     | MouseInputMessage
     | ControllerInputMessage;
+
+
+type StatusNotStartedResponse = {
+    "type": "status_not_started"
+}
+type StatusStartedResponse = {
+    type: "status_started",
+    instances: Array<{
+        id: number,
+        name: string,
+        color: [number, number, number, number],
+        alive: boolean
+    }>,
+    has_controller_support: boolean
+}
+type RTCServerResponse = StatusNotStartedResponse | StatusStartedResponse
 
 export let session = new Session();

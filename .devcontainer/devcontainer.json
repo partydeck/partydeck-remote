@@ -5,6 +5,7 @@
 		"dockerfile": "Dockerfile"
 	},
 	"remoteUser": "deno",
-	"appPort": [8788], // Used because we want to get 0.0.0.0 listening not just localhost
+	// "appPort": 8788, // Used because we want to get 0.0.0.0 listening not just localhost
+	"forwardPorts": [8788],
 	"postCreateCommand": "bash ./setup.sh"
 }
