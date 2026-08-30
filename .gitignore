@@ -24,4 +24,6 @@ dist-ssr
 *.sw?
 
 .wrangler
-67
+package-lock.json
+deno.json
+deno.lock

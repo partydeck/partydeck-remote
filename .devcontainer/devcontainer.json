@@ -1,0 +1,10 @@
+// See https://containers.dev/implementors/json_reference/ for configuration reference
+{
+	"name": "partydeck-rtc-devcontainer",
+	"build": {
+		"dockerfile": "Dockerfile"
+	},
+	"remoteUser": "deno",
+	"appPort": [8788], // Used because we want to get 0.0.0.0 listening not just localhost
+	"postCreateCommand": "bash ./setup.sh"
+}
