@@ -1,14 +1,17 @@
 type State = 
-    {status: "preconnect"} |
-    {status: "ICE"} |
-    {status: "websocket-connect"} |
-    {status: "websocket-response"} |
-    {status: "RTC"} |
-    {status: "control"} |
-    {status: "status"} |
-    {status: "start"} |
-    {status: "ready", "remote": StatusStartedResponse} |
-    {status: "failed", "message": string} ;
+    | {status: "preconnect"}
+    | {status: "RTCLoad"}
+    | {status: "ICE"} // May add a count here instead of just having "Ice is loading trust me bro"
+    | {status: "websocketConnect"}
+    | {status: "websocketResponse"}
+    | {status: "RTC"}
+    | {status: "control"}
+    | {status: "status"}
+    | {status: "start"}
+    | {status: "ready", "remote": StatusStartedResponse}
+    | {status: "failed", "message": string}
+    ;
+
 
 export class Session {
     channel = $state<RTCDataChannel>();
@@ -23,11 +26,69 @@ export class Session {
 
         return url;
     }
+    private addErrorMessage<T>(p: Promise<T>, m: string): Promise<T> {
+        return p.catch((e) => {
+            if (this.state.status != "failed") this.state = {status: "failed", message: m};
+            throw e;
+        })
+    }
 
     // https://excalidraw.com/#room=9089cdc3935c3faa745b,hbk3KanDTHnLT0_QXW9iGA
 
     async init(code: string) {
-        this.remoteStatus = undefined;
+        this.state = {status: "RTCLoad"};
+        
+        const [rtc, ice_gathering_finished, channel, channelStart] = this.setup_webrtc();
+
+        // rtc.createDataChannel(""); // Required to open a connection. if no other channels exist.
+
+        const offer = await this.addErrorMessage(rtc.createOffer(), "Failed to create offer");
+        await this.addErrorMessage(rtc.setLocalDescription(offer), "Failed to set local description");
+
+        this.state = {status: "ICE"};
+        await this.addErrorMessage(ice_gathering_finished, "Failed to connect to RTC");
+
+        const wsUrl = this.getWsUrl({
+            code,
+            offer: JSON.stringify({ type: offer.type, sdp: offer.sdp }),
+        });
+
+        const answer = await this.ws_connect(wsUrl); // Handles error on its own.
+
+        // Connect to the answer by setting remote RTC and waiting for it to finish connecting.
+
+        this.state = {status: "RTC"};
+
+        await this.addErrorMessage(rtc.setRemoteDescription(JSON.parse(answer)), "Failed to set remote RTC desc");
+
+        this.state = {status: "control"};
+
+        await this.addErrorMessage(channelStart, "WEBRTC channel failed to start");
+
+        this.state = {status: "status"};
+    }
+
+    async channelOnMessage(message: RTCServerResponse) {
+        switch (message.type) {
+            case "status_started":
+                this.state = {status: "ready", remote: message};
+                this.remoteStatus = message;
+                // console.log("started", message.has_controller_support);
+                break;
+
+            case "status_not_started":
+                this.state = {status: "start"};
+                this.remoteStatus = undefined;
+                // console.log("Not started")
+                break;
+        
+            default:
+                break;
+        }
+        // console.log(message);
+    }
+
+    setup_webrtc(): [RTCPeerConnection, Promise<RTCSessionDescription>, RTCDataChannel, Promise<void>] {
         const rtc = new RTCPeerConnection({
             // bundlePolicy: "max-bundle",
             iceServers: [
@@ -46,68 +107,59 @@ export class Session {
                 { urls: ["stun:global.stun.twilio.com:3478"] }
             ],
         });
-        rtc.ondatachannel = console.warn;
 
+        let created_callback_ice = () => {};
         let ice_gathering_finished = new Promise<RTCSessionDescription>((res, rej) => {
-            rtc.onicegatheringstatechange = (ev) => {
-                console.log(rtc.iceGatheringState);
-                if (rtc.iceGatheringState === "complete") {
-                    const answer = rtc.localDescription;
-                    if (answer == null) return rej("idfk what happened");
-                    res(answer);
-                }
-            };
-            rtc.onconnectionstatechange = (evt) => {
-                // console.log("Connection updated");
+            created_callback_ice = () => {
                 switch (rtc.connectionState) {
                     case "disconnected":
                     case "closed":
                     case "failed":
-                        rej();
+                        rej("RTC disconnected");
                     default:
                         break;
                 }
-            };
+                if (rtc.iceGatheringState === "complete") {
+                    const answer = rtc.localDescription;
+                    if (answer == null) return rej("Ice failed to connect");
+                    res(answer);
+                }
+            }
+            rtc.addEventListener("icegatheringstatechange", created_callback_ice);
+            rtc.addEventListener("connectionstatechange", created_callback_ice);
+        }).finally(() => {
+            rtc.removeEventListener("icegatheringstatechange", created_callback_ice);
+            rtc.removeEventListener("connectionstatechange", created_callback_ice);
+        }).catch((e) => {
+            rtc.close();
+            throw e;
         });
 
-        rtc.onicecandidate = (event) => {
-            if (event.candidate) {
-                console.log("ICE candidate:", event.candidate.candidate);
-            } else {
-                console.log("All ICE candidates gathered");
-            }
-        };
+        const channel = rtc.createDataChannel("control_channel", {negotiated: true, id: 42}); // TODO fix.
+        channel.onmessage = (ev) => { this.channelOnMessage(JSON.parse(ev.data)) };
 
-        let channel = rtc.createDataChannel("control_channel", {negotiated: true, id: 42}); // TODO fix.
+        let channel_connect_failure = () => {}
         let channelStart = new Promise<void>((res, rej) => {
             let statusInterval: number;
+            channel_connect_failure = () => {
+                let rtc_disconnected = ["disconnected", "closed", "failed"].includes(rtc.connectionState);
+                let channel_failure = ["closed", "closing"].includes(channel.readyState)
 
+                if (!(rtc_disconnected || channel_failure)) return;
 
-            let fail_cb = () => {
                 this.channel = undefined;
 
                 if (statusInterval != undefined) {
                     clearInterval(statusInterval);
                 }
-                console.log("Disconnected!");
 
                 rej();
-            };
-            channel.onerror = channel.onclose = fail_cb;
-            rtc.addEventListener("connectionstatechange", () => {
-                switch (rtc.connectionState) {
-                    case "disconnected":
-                    case "closed":
-                    case "failed":
-                        this.remoteStatus = undefined;
-                        fail_cb();
-                    default:
-                        break;
-                } 
-            });
+            }
+
+            channel.addEventListener("close", channel_connect_failure);
+            rtc.addEventListener("connectionstatechange", channel_connect_failure);
 
             channel.onopen = () => {
-                console.log("Local channel open!");
                 this.channel = channel;
 
                 statusInterval = setInterval(() => {
@@ -116,83 +168,50 @@ export class Session {
 
                 res();
             };
+        }).finally(() => {
+            // Dont remove the hanlder, we want to allow the onclose and on rtc to get called to remove the interval.
         });
 
-        channel.onmessage = (ev) => {
-            this.channelOnMessage(JSON.parse(ev.data))
-        }
+        return [rtc, ice_gathering_finished, channel, channelStart]
+    }
 
-        // rtc.createDataChannel(""); // Required to open a connection. if no other channels exist.
 
-        const offer = await rtc.createOffer();
-        await rtc.setLocalDescription(offer);
-
-        console.log("Webrtc starting... waiting on ICE.");
-
-        await ice_gathering_finished;
-
-        console.log("ICE completed!");
-
-        const wsUrl = this.getWsUrl({
-            code,
-            offer: JSON.stringify({ type: offer.type, sdp: offer.sdp }),
-        });
-
-        console.log("Connecting websocket! - Waiting ws connection answer");
+    async ws_connect(wsUrl: URL): Promise<string> {
+        this.state = {status: "websocketConnect"};
         const ws = new WebSocket(wsUrl);
 
-        const answer = await new Promise<string>((res, rej) => {
-            ws.onmessage = async (event) => {
-                console.log(event);
-                const data: { type: "answer"; answer: string } = JSON.parse(
+        return await new Promise<string>((res, rej) => {
+            ws.onmessage = (event) => {
+                const data: { type: "answer"; answer: string } | { type: "error"; error: string } = JSON.parse(
                     event.data,
                 );
 
-                if (data.type != "answer") {
-                    rej("Bad response :(");
-                }
                 switch (data.type) {
                     case "answer": {
                         res(data.answer);
                         break;
                     }
+                    case "error": {
+                        rej(`CF error: ${data.error}`);
+                        break;
+                    }
+                    default: {
+                        rej(`Unknown CF response ${data}`);
+                    }
                 }
             };
-            setTimeout(() => rej("Timeout connecting"), 50000);
+            ws.onopen = () => {
+                this.state = {status: "websocketResponse"};
+            }
+            ws.onclose = () => {rej("Websocket connection failed")}
+            setTimeout(() => rej("Timeout connecting"), 10000);
         }).finally(() => {
+            ws.onclose = null;
             ws.close();
+        }).catch((e) => {
+            this.state = {"status": "failed", "message": `Websocket connection: ${e}`}
+            throw e
         });
-
-        console.log("Connecting RTC.");
-
-        // Connect to the answer by setting remote RTC and waiting for it to finish connecting.
-
-        await rtc.setRemoteDescription(JSON.parse(answer));
-
-        console.log("Connected to remote!");
-        console.log("Waiting for control channel");
-;
-        await channelStart;
-
-        console.log("Connected, waiting for status update");
-    }
-
-    async channelOnMessage(message: RTCServerResponse) {
-        switch (message.type) {
-            case "status_started":
-                this.remoteStatus = message;
-                // console.log("started", message.has_controller_support);
-                break;
-
-            case "status_not_started":
-                this.remoteStatus = undefined;
-                // console.log("Not started")
-                break;
-        
-            default:
-                break;
-        }
-        // console.log(message);
     }
 }
 
