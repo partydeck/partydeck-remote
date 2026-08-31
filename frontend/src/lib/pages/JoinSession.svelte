@@ -1,25 +1,33 @@
 <script lang="ts">
-    import type { IconSource } from "svelte-hero-icons";
-    import {
-        ArrowPath,
-        ArrowRight,
-        Icon,
-        ServerStack,
-        Wifi,
-    } from "svelte-hero-icons";
-    import { session } from "../session/session.svelte";
+    import { ArrowPath, ArrowRight, Icon } from "svelte-hero-icons";
+    import { client } from "../session/client.svelte";
+    import type { State } from "../session/session.svelte";
     import Button from "../ui/Button.svelte";
     import TextInput from "../ui/TextInput.svelte";
 
     let code = $state<string>("");
 
     function submit() {
-        session.init(code);
+        client.startSession(code);
     }
+
+    const messages: Record<State["status"], string> = {
+        preconnect: "",
+        "rtc-load": "Starting RTC",
+        ice: "Gathering ICE candidates",
+        "websocket-connect": "Connecting to control server",
+        "websocket-response": "Waiting for host connection",
+        rtc: "Connecting via WebRTC",
+        control: "Waiting for controls",
+        status: "Waiting for remote status",
+        start: "Waiting for host to start session",
+        ready: "Ready",
+        failed: "Fuck",
+    };
 </script>
 
 <div class="join-session flex-1">
-    {#if session.state == "waiting"}
+    {#if client.session.state.status == "preconnect"}
         <h1 class="header">Enter code</h1>
         <form
             onsubmit={(e) => {
@@ -48,41 +56,37 @@
             </Button>
         </form>
     {:else}
-        {#snippet step(
-            state: "ready" | "rtc" | "waiting" | "connecting",
-            body: string,
-            icon?: IconSource,
-        )}
-            {let active = $derived(state == session.state)}
-            {#if active}
-                <div class="flex flex-row items-center gap-2 w-64">
-                    <div
-                        class={[
-                            "rounded-xl w-9 h-9 grid place-items-center",
-                            active ? "bg-accent text-on-accent" : "bg-zinc-800",
-                        ]}
-                    >
-                        <div class={[active && "animate-spin", "w-6 h-6"]}>
-                            <Icon src={active ? ArrowPath : icon} mini />
-                        </div>
-                    </div>
-                    <div class="font-medium text-lg tracking-tight">
-                        {body}
-                    </div>
+        {#if client.session.state.status == "failed"}
+            {client.session.state.message}
+        {/if}
+        <div class="flex flex-row items-center gap-2 w-96">
+            <div
+                class={[
+                    "rounded-xl w-9 h-9 grid place-items-center",
+                    "text-zinc-400",
+                ]}
+            >
+                <div class={["animate-spin", "w-6 h-6"]}>
+                    <Icon src={ArrowPath} mini />
                 </div>
-            {/if}
-        {/snippet}
-
-        {@render step("rtc", "Starting WebRTC", Wifi)}
-        {@render step("connecting", "Connecting to server", ServerStack)}
+            </div>
+            <div class="flex flex-col">
+                <div class="font-medium text-lg tracking-tight">Connecting</div>
+                <div class="text-sm text-zinc-400">
+                    {messages[client.session.state.status]}
+                </div>
+            </div>
+        </div>
     {/if}
     <div class="flex flex-row gap-4">
-        <button onclick={() => (session.state = "waiting")}>waiting</button>
-        <button onclick={() => (session.state = "rtc")}>rtc</button>
-        <button onclick={() => (session.state = "connecting")}
-            >connecting</button
-        >
-        <button onclick={() => (session.state = "ready")}>ready</button>
+        {#each Object.keys(messages) as iHateJavascriptObjectKeys}
+            <button
+                onclick={() =>
+                    (client.session.state.status =
+                        iHateJavascriptObjectKeys as any)}
+                >{iHateJavascriptObjectKeys}</button
+            >
+        {/each}
     </div>
 </div>
 

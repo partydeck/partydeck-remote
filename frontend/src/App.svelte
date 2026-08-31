@@ -1,13 +1,19 @@
 <script lang="ts">
     import "./app.css";
     import JoinSession from "./lib/pages/JoinSession.svelte";
+    import Session from "./lib/pages/Session.svelte";
 
-    let view = $state<"enter-code">("enter-code");
+    let view = $derived<"enter-code" | "running-session">(
+        "running-session",
+        // !client.ready ? "enter-code" : "running-session",
+    );
 </script>
 
 <div class="shell">
     {#if view == "enter-code"}
         <JoinSession />
+    {:else if view == "running-session"}
+        <Session />
     {/if}
 </div>
 
@@ -18,5 +24,6 @@
         height: 100%;
         display: flex;
         flex-direction: column;
+        background-color: var(--color-bg);
     }
 </style>

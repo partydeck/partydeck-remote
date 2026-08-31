@@ -1,21 +1,19 @@
-type State = 
-    | {status: "preconnect"}
-    | {status: "RTCLoad"}
-    | {status: "ICE"} // May add a count here instead of just having "Ice is loading trust me bro"
-    | {status: "websocketConnect"}
-    | {status: "websocketResponse"}
-    | {status: "RTC"}
-    | {status: "control"}
-    | {status: "status"}
-    | {status: "start"}
-    | {status: "ready", "remote": StatusStartedResponse}
-    | {status: "failed", "message": string}
-    ;
-
+export type State =
+    | { status: "preconnect" }
+    | { status: "rtc-load" }
+    | { status: "ice" } // May add a count here instead of just having "Ice is loading trust me bro"
+    | { status: "websocket-connect" }
+    | { status: "websocket-response" }
+    | { status: "rtc" }
+    | { status: "control" }
+    | { status: "status" }
+    | { status: "start" }
+    | { status: "ready"; remote: StatusStartedResponse }
+    | { status: "failed"; message: string };
 
 export class Session {
     channel = $state<RTCDataChannel>();
-    state = $state<State>({status: "preconnect"});
+    state = $state<State>({ status: "preconnect" });
     remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
 
     private getWsUrl({ code, offer }: { code: string; offer: string }): URL {
@@ -26,69 +24,88 @@ export class Session {
 
         return url;
     }
-    private addErrorMessage<T>(p: Promise<T>, m: string): Promise<T> {
+
+    private async addErrorMessage<T>(p: Promise<T>, m: string): Promise<T> {
         return p.catch((e) => {
-            if (this.state.status != "failed") this.state = {status: "failed", message: m};
+            if (this.state.status != "failed")
+                this.state = { status: "failed", message: m };
             throw e;
-        })
+        });
     }
 
     // https://excalidraw.com/#room=9089cdc3935c3faa745b,hbk3KanDTHnLT0_QXW9iGA
 
     async init(code: string) {
-        this.state = {status: "RTCLoad"};
-        
-        const [rtc, ice_gathering_finished, channel, channelStart] = this.setup_webrtc();
+        this.state = { status: "rtc-load" };
+
+        const { rtc, iceGathering, channel, channelStart } = this.setupRtc();
 
         // rtc.createDataChannel(""); // Required to open a connection. if no other channels exist.
 
-        const offer = await this.addErrorMessage(rtc.createOffer(), "Failed to create offer");
-        await this.addErrorMessage(rtc.setLocalDescription(offer), "Failed to set local description");
+        const offer = await this.addErrorMessage(
+            rtc.createOffer(),
+            "Failed to create offer",
+        );
+        await this.addErrorMessage(
+            rtc.setLocalDescription(offer),
+            "Failed to set local description",
+        );
 
-        this.state = {status: "ICE"};
-        await this.addErrorMessage(ice_gathering_finished, "Failed to connect to RTC");
+        this.state = { status: "ice" };
+        await this.addErrorMessage(iceGathering, "Failed to connect to RTC");
 
         const wsUrl = this.getWsUrl({
             code,
             offer: JSON.stringify({ type: offer.type, sdp: offer.sdp }),
         });
 
-        const answer = await this.ws_connect(wsUrl); // Handles error on its own.
+        const answer = await this.wsConnect(wsUrl); // Handles error on its own.
 
         // Connect to the answer by setting remote RTC and waiting for it to finish connecting.
 
-        this.state = {status: "RTC"};
+        this.state = { status: "rtc" };
 
-        await this.addErrorMessage(rtc.setRemoteDescription(JSON.parse(answer)), "Failed to set remote RTC desc");
+        await this.addErrorMessage(
+            rtc.setRemoteDescription(JSON.parse(answer)),
+            "Failed to set remote RTC desc",
+        );
 
-        this.state = {status: "control"};
+        this.state = { status: "control" };
 
-        await this.addErrorMessage(channelStart, "WEBRTC channel failed to start");
+        await this.addErrorMessage(
+            channelStart,
+            "WEBRTC channel failed to start",
+        );
 
-        this.state = {status: "status"};
+        this.state = { status: "status" };
     }
 
     async channelOnMessage(message: RTCServerResponse) {
         switch (message.type) {
             case "status_started":
-                this.state = {status: "ready", remote: message};
+                this.state = { status: "ready", remote: message };
                 this.remoteStatus = message;
                 // console.log("started", message.has_controller_support);
                 break;
 
             case "status_not_started":
-                this.state = {status: "start"};
+                this.state = { status: "start" };
                 this.remoteStatus = undefined;
                 // console.log("Not started")
                 break;
-        
+
             default:
                 break;
         }
         // console.log(message);
     }
 
-    setup_webrtc(): [RTCPeerConnection, Promise<RTCSessionDescription>, RTCDataChannel, Promise<void>] {
+    setupRtc(): {
+        rtc: RTCPeerConnection;
+        iceGathering: Promise<RTCSessionDescription>;
+        channel: RTCDataChannel;
+        channelStart: Promise<void>;
+    } {
         const rtc = new RTCPeerConnection({
             // bundlePolicy: "max-bundle",
             iceServers: [
@@ -104,13 +121,13 @@ export class Session {
                 { urls: ["stun:stun.moonlight-stream.org:3478"] },
                 { urls: ["stun:stun.voip.blackberry.com:3478"] },
                 { urls: ["stun:stun.nextcloud.com:443"] },
-                { urls: ["stun:global.stun.twilio.com:3478"] }
+                { urls: ["stun:global.stun.twilio.com:3478"] },
             ],
         });
 
-        let created_callback_ice = () => {};
-        let ice_gathering_finished = new Promise<RTCSessionDescription>((res, rej) => {
-            created_callback_ice = () => {
+        let iceCallback = () => {};
+        let iceGathering = new Promise<RTCSessionDescription>((res, rej) => {
+            iceCallback = () => {
                 switch (rtc.connectionState) {
                     case "disconnected":
                     case "closed":
@@ -124,28 +141,40 @@ export class Session {
                     if (answer == null) return rej("Ice failed to connect");
                     res(answer);
                 }
-            }
-            rtc.addEventListener("icegatheringstatechange", created_callback_ice);
-            rtc.addEventListener("connectionstatechange", created_callback_ice);
-        }).finally(() => {
-            rtc.removeEventListener("icegatheringstatechange", created_callback_ice);
-            rtc.removeEventListener("connectionstatechange", created_callback_ice);
-        }).catch((e) => {
-            rtc.close();
-            throw e;
-        });
+            };
+            rtc.addEventListener("icegatheringstatechange", iceCallback);
+            rtc.addEventListener("connectionstatechange", iceCallback);
+        })
+            .finally(() => {
+                rtc.removeEventListener("icegatheringstatechange", iceCallback);
+                rtc.removeEventListener("connectionstatechange", iceCallback);
+            })
+            .catch((e) => {
+                rtc.close();
+                throw e;
+            });
 
-        const channel = rtc.createDataChannel("control_channel", {negotiated: true, id: 42}); // TODO fix.
-        channel.onmessage = (ev) => { this.channelOnMessage(JSON.parse(ev.data)) };
+        const channel = rtc.createDataChannel("control_channel", {
+            negotiated: true,
+            id: 42,
+        }); // TODO fix.
+        channel.onmessage = (ev) => {
+            this.channelOnMessage(JSON.parse(ev.data));
+        };
 
-        let channel_connect_failure = () => {}
         let channelStart = new Promise<void>((res, rej) => {
             let statusInterval: number;
-            channel_connect_failure = () => {
-                let rtc_disconnected = ["disconnected", "closed", "failed"].includes(rtc.connectionState);
-                let channel_failure = ["closed", "closing"].includes(channel.readyState)
+            const channelFailure = () => {
+                let rtcDisconnected = [
+                    "disconnected",
+                    "closed",
+                    "failed",
+                ].includes(rtc.connectionState);
+                let channelFailure = ["closed", "closing"].includes(
+                    channel.readyState,
+                );
 
-                if (!(rtc_disconnected || channel_failure)) return;
+                if (!(rtcDisconnected || channelFailure)) return;
 
                 this.channel = undefined;
 
@@ -154,10 +183,10 @@ export class Session {
                 }
 
                 rej();
-            }
+            };
 
-            channel.addEventListener("close", channel_connect_failure);
-            rtc.addEventListener("connectionstatechange", channel_connect_failure);
+            channel.addEventListener("close", channelFailure);
+            rtc.addEventListener("connectionstatechange", channelFailure);
 
             channel.onopen = () => {
                 this.channel = channel;
@@ -172,19 +201,18 @@ export class Session {
             // Dont remove the hanlder, we want to allow the onclose and on rtc to get called to remove the interval.
         });
 
-        return [rtc, ice_gathering_finished, channel, channelStart]
+        return { rtc, iceGathering, channel, channelStart };
     }
 
-
-    async ws_connect(wsUrl: URL): Promise<string> {
-        this.state = {status: "websocketConnect"};
+    async wsConnect(wsUrl: URL): Promise<string> {
+        this.state = { status: "websocket-connect" };
         const ws = new WebSocket(wsUrl);
 
         return await new Promise<string>((res, rej) => {
             ws.onmessage = (event) => {
-                const data: { type: "answer"; answer: string } | { type: "error"; error: string } = JSON.parse(
-                    event.data,
-                );
+                const data:
+                    | { type: "answer"; answer: string }
+                    | { type: "error"; error: string } = JSON.parse(event.data);
 
                 switch (data.type) {
                     case "answer": {
@@ -201,17 +229,24 @@ export class Session {
                 }
             };
             ws.onopen = () => {
-                this.state = {status: "websocketResponse"};
-            }
-            ws.onclose = () => {rej("Websocket connection failed")}
+                this.state = { status: "websocket-response" };
+            };
+            ws.onclose = () => {
+                rej("Websocket connection failed");
+            };
             setTimeout(() => rej("Timeout connecting"), 10000);
-        }).finally(() => {
-            ws.onclose = null;
-            ws.close();
-        }).catch((e) => {
-            this.state = {"status": "failed", "message": `Websocket connection: ${e}`}
-            throw e
-        });
+        })
+            .finally(() => {
+                ws.onclose = null;
+                ws.close();
+            })
+            .catch((e) => {
+                this.state = {
+                    status: "failed",
+                    message: `Websocket connection: ${e}`,
+                };
+                throw e;
+            });
     }
 }
 
@@ -243,20 +278,17 @@ type RTCClientMessage =
     | MouseInputMessage
     | ControllerInputMessage;
 
-
 type StatusNotStartedResponse = {
-    "type": "status_not_started"
-}
+    type: "status_not_started";
+};
 type StatusStartedResponse = {
-    type: "status_started",
-    instances: Array<{
-        id: number,
-        name: string,
-        color: [number, number, number, number],
-        alive: boolean
-    }>,
-    has_controller_support: boolean
-}
-type RTCServerResponse = StatusNotStartedResponse | StatusStartedResponse
-
-export let session = new Session();
+    type: "status_started";
+    instances: {
+        id: number;
+        name: string;
+        color: [number, number, number, number]; // RGBA
+        alive: boolean;
+    }[];
+    has_controller_support: boolean;
+};
+type RTCServerResponse = StatusNotStartedResponse | StatusStartedResponse;
