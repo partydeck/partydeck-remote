@@ -6,4 +6,8 @@ const app = mount(App, {
     target: document.getElementById("app")!,
 });
 
+// console.log("AAA")
+import a from "./lib/helper/key_translation"
+console.log(a.a);
+
 export default app;
