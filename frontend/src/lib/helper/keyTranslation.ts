@@ -1,9 +1,10 @@
+import type {RemoteInput} from "./remoteTypes"
 
 // See https://github.com/mozilla-firefox/firefox/blob/0271096efe3ea9e8c9a5479f26774f1842ef0585/remote/test/puppeteer/packages/puppeteer-core/src/common/USKeyboardLayout.ts#L66
 // This is the best list I could find, chromium and firefox obsecure these strings.
 import {_keyDefinitions} from "./puppeteer_USKeyboardLayout";
 
-import {linuxHeaderRegex, linuxParsedHeader, linuxKeys} from "./linuxEventCodes";
+import {linuxParsedHeader, linuxKeys} from "./linuxEventCodes";
 
 // Found a full list of keys we can support here: https://github.com/chromium/chromium/blob/fa842e5189ac23ce54b5f0520e28f5b085dc6f52/ui/base/ime/ash/ime_keymap.cc#L53
 // Todo check if those keys are properly implmented in our implementation as those are all we can support.
@@ -137,7 +138,7 @@ for (let linux_name of Object.values(codeToLinuxNames)) {
 }
 
 
-function eventToLinuxKey(evt: KeyboardEvent): Number {
+function keyEventToLinuxKey(evt: KeyboardEvent): Number {
     let code = evt.code;
     if (!code || code.length==0) {
         code = keyToAssumedCode[evt.key];
@@ -154,6 +155,19 @@ function eventToLinuxKey(evt: KeyboardEvent): Number {
     return linux_id;
 }
 
+function keyEventToRemoteInput(evt: KeyboardEvent): RemoteInput|undefined {
+    if (!(evt.type == "keyup" || evt.type == "keydown") || evt.repeat) return undefined;
+    let key_pressed = evt.type == "keydown";
+    let linux_key = keyEventToLinuxKey(evt);
+
+    return {
+        type: "remote_input",
+        input_type: linuxParsedHeader["EV_KEY"],
+        input_code: linux_key,
+        input_value: key_pressed ? 1 : 0
+    };
+}
+
 export default {
     chromiumKeymap,
     keyToAssumedCode,
@@ -161,5 +175,5 @@ export default {
     linuxKeys,
     codeToLinuxNames,
 
-    eventToLinuxKey
+    keyEventToRemoteInput
 }
