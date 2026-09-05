@@ -1,3 +1,8 @@
+import type {
+    StatusStartedResponse,
+    RTCServerResponse
+} from "../helper/remoteTypes";
+
 export type State =
     | { status: "preconnect" }
     | { status: "rtc-load" }
@@ -249,32 +254,3 @@ export class Session {
             });
     }
 }
-
-type StatusMessage = { type: "status" };
-type SelectMessage = { type: "select"; id?: number };
-
-type RemoteInput = {
-    type: "remote_input";
-    input_type: Number, 
-    input_code: Number, 
-    input_value: Number
-};
-type RTCClientMessage =
-    | StatusMessage
-    | SelectMessage
-    | RemoteInput;
-
-type StatusNotStartedResponse = {
-    type: "status_not_started";
-};
-type StatusStartedResponse = {
-    type: "status_started";
-    instances: {
-        id: number;
-        name: string;
-        color: String; // RGBA
-        alive: boolean;
-    }[];
-    has_controller_support: boolean;
-};
-type RTCServerResponse = StatusNotStartedResponse | StatusStartedResponse;
