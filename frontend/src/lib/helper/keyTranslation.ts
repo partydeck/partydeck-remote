@@ -2,19 +2,19 @@
 // See https://github.com/mozilla-firefox/firefox/blob/0271096efe3ea9e8c9a5479f26774f1842ef0585/remote/test/puppeteer/packages/puppeteer-core/src/common/USKeyboardLayout.ts#L66
 // This is the best list I could find, chromium and firefox obsecure these strings.
 import {_keyDefinitions} from "./puppeteer_USKeyboardLayout";
+
 // Copied from linux installed header
-import linux_header from "./linux_input-event-codes.h?raw";
+import linuxHeader from "./linux_input-event-codes.h?raw";
 
 // Found a full list of keys we can support here: https://github.com/chromium/chromium/blob/fa842e5189ac23ce54b5f0520e28f5b085dc6f52/ui/base/ime/ash/ime_keymap.cc#L53
 // Todo check if those keys are properly implmented in our implementation as those are all we can support.
 // Below is the result of just extracting the strings from the list at the provided url.
-import chromium_keymap_raw from "./chromium_ime_keymap.cc?raw";
+import chromiumKeymapRaw from "./chromium_ime_keymap.cc?raw";
 
 
-const chromium_keymap = [...chromium_keymap_raw.matchAll(/{ui::VKEY_.+"(.+)"}/gm)].map(([_, m]) => m)
-// console.log(chromium_keymap);
+const chromiumKeymap = [...chromiumKeymapRaw.matchAll(/{ui::VKEY_.+"(.+)"}/gm)].map(([_, m]) => m)
 
-const key_to_assumed_code: Record<string, string> = Object.fromEntries(
+const keyToAssumedCode: Record<string, string> = Object.fromEntries(
     Object.values(_keyDefinitions)
     .filter((row) => row?.key && row?.code && !(
         row.key == "\u0000"             || // Keys we explicitly DO not support if we get asked to convert them. 
@@ -43,31 +43,27 @@ const key_to_assumed_code: Record<string, string> = Object.fromEntries(
     .map((row) => [row.key, row.code])
 );
 
-// console.log(chromium_keymap);
-// console.log(key_to_assumed_code);
-
 // Sanity check for all keys being defined.
-for (let browser_code of Object.values(key_to_assumed_code)) {
-    if (!chromium_keymap.includes(browser_code)) throw Error(`Key map creation failed, '${browser_code}' was included in puppeteer yet not included in chromium supported codes!`);
+for (let browser_code of Object.values(keyToAssumedCode)) {
+    if (!chromiumKeymap.includes(browser_code)) throw Error(`Key map creation failed, '${browser_code}' was included in puppeteer yet not included in chromium supported codes!`);
 }
 
 
-const linux_header_regex = /^#define\s+([A-Za-z_]\w*)\s+(0x[0-9a-fA-F]+|\d+)/gm;
+const linuxHeaderRegex = /^#define\s+([A-Za-z_]\w*)\s+(0x[0-9a-fA-F]+|\d+)/gm;
 
-const linux_parsed_header: Record<string, number> = Object.fromEntries(
-    [...linux_header.matchAll(linux_header_regex)]
+const linuxParsedHeader: Record<string, number> = Object.fromEntries(
+    [...linuxHeader.matchAll(linuxHeaderRegex)]
     .filter(([, name]) => !/(?:_MAX|_CNT)$/.test(name))
     .map(([, name, value]) => [name, Number(value)])
 )
 
-const linux_keys: { [key: string]: number } = Object.fromEntries(
-    Object.entries(linux_parsed_header).filter(([name]) => /^(KEY)_/.test(name))
+const linuxKeys: { [key: string]: number } = Object.fromEntries(
+    Object.entries(linuxParsedHeader).filter(([name]) => /^(KEY)_/.test(name))
 );
 
-// console.log(linux_keys);
 
-let browser_to_linux_names: Record<string, string> = Object.fromEntries(
-    chromium_keymap.map((chrome_key) => {
+const codeToLinuxNames: Record<string, string> = Object.fromEntries(
+    chromiumKeymap.map((chrome_key) => {
         let alphabetical = chrome_key.match(/^Key(.)/);
         if (alphabetical) {
             return [chrome_key, `KEY_${alphabetical[1]}`]
@@ -89,7 +85,7 @@ let browser_to_linux_names: Record<string, string> = Object.fromEntries(
         }
 
         let attmpt_string_match = "KEY_"+chrome_key.toUpperCase()
-        if (linux_keys[attmpt_string_match]) {
+        if (linuxKeys[attmpt_string_match]) {
             return [chrome_key, attmpt_string_match]
         }
 
@@ -144,16 +140,38 @@ let browser_to_linux_names: Record<string, string> = Object.fromEntries(
         }
 
         return [chrome_key, raw_translations[chrome_key]??"Missing"]
-    })//.filter(([_, m]) => m=="Missing")
+    })
 );
-// console.log(browser_to_linux_names)
-
 
 // Sanity check on the linux names
-for (let linux_name of Object.values(browser_to_linux_names)) {
-    if (!linux_keys[linux_name]) throw Error(`Key map creation failed, '${linux_name}' is not a valid linux keycode`);
+for (let linux_name of Object.values(codeToLinuxNames)) {
+    if (!linuxKeys[linux_name]) throw Error(`Key map creation failed, '${linux_name}' is not a valid linux keycode`);
 }
 
 
+function eventToLinuxKey(evt: KeyboardEvent): Number {
+    let code = evt.code;
+    if (!code || code.length==0) {
+        code = keyToAssumedCode[evt.key];
+    }
+    
+    if (!code) throw Error("Failed to find keyboard code");
 
-export default {"a": 'hi'}
+    let linux_name = codeToLinuxNames[code]
+    if (!linux_name) throw Error("Failed to find keyboard code");
+
+    let linux_id = linuxKeys[linux_name]
+    if (!linux_id) throw Error("Failed to get id from linux name");
+
+    return linux_id;
+}
+
+export default {
+    chromiumKeymap,
+    keyToAssumedCode,
+    linuxParsedHeader,
+    linuxKeys,
+    codeToLinuxNames,
+
+    eventToLinuxKey
+}

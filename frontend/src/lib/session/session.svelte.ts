@@ -252,31 +252,17 @@ export class Session {
 
 type StatusMessage = { type: "status" };
 type SelectMessage = { type: "select"; id?: number };
-type KeyboardInputMessage = {
-    type: "keyboard_input";
-    key: number;
-    pressed: boolean;
-};
-type MouseInputMessage = {
-    type: "mouse_input";
-    primary: boolean;
-    secondary: boolean;
-    tertiary: boolean;
-    dx: number;
-    dy: number;
-    scroll: number;
-};
-type ControllerInputMessage = {
-    type: "controller_input";
-    buttons: number;
-    axis: [number, number, number, number, number, number];
+
+type RemoteInput = {
+    type: "remote_input";
+    input_type: Number, 
+    input_code: Number, 
+    input_value: Number
 };
 type RTCClientMessage =
     | StatusMessage
     | SelectMessage
-    | KeyboardInputMessage
-    | MouseInputMessage
-    | ControllerInputMessage;
+    | RemoteInput;
 
 type StatusNotStartedResponse = {
     type: "status_not_started";
@@ -286,7 +272,7 @@ type StatusStartedResponse = {
     instances: {
         id: number;
         name: string;
-        color: [number, number, number, number]; // RGBA
+        color: String; // RGBA
         alive: boolean;
     }[];
     has_controller_support: boolean;
