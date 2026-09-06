@@ -6,6 +6,10 @@
         var(--color-zinc-100),
         var(--color-zinc-800)
     );
+    --color-container-2: light-dark(
+        var(--color-zinc-100),
+        var(--color-zinc-900)
+    );
     --color-border-1: light-dark(var(--color-zinc-200), var(--color-zinc-700));
     --color-shadow-1: light-dark(var(--color-zinc-100), var(--color-zinc-950));
     --color-text-base: light-dark(var(--color-zinc-900), var(--color-zinc-50));

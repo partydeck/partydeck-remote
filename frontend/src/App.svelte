@@ -4,7 +4,7 @@
     import Session from "./lib/pages/Session.svelte";
 
     let view = $derived<"enter-code" | "running-session">(
-        "running-session",
+        "enter-code",
         // !client.ready ? "enter-code" : "running-session",
     );
 </script>

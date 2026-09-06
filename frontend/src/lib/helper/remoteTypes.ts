@@ -1,17 +1,13 @@
-
 export type StatusMessage = { type: "status" };
 export type SelectMessage = { type: "select"; id?: number };
 
 export type RemoteInput = {
     type: "remote_input";
-    input_type: Number, 
-    input_code: Number, 
-    input_value: Number
+    input_type: Number;
+    input_code: Number;
+    input_value: Number;
 };
-export type RTCClientMessage =
-    | StatusMessage
-    | SelectMessage
-    | RemoteInput;
+export type RTCClientMessage = StatusMessage | SelectMessage | RemoteInput;
 
 export type StatusNotStartedResponse = {
     type: "status_not_started";
@@ -26,4 +22,5 @@ export type StatusStartedResponse = {
     }[];
     has_controller_support: boolean;
 };
-export type RTCServerResponse = StatusNotStartedResponse | StatusStartedResponse;
+export type RTCServerResponse =
+    StatusNotStartedResponse | StatusStartedResponse;

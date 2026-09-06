@@ -1,6 +1,11 @@
 import { Session } from "./session.svelte";
 
-interface Instance {}
+export interface Instance {
+    id: number;
+    name: string;
+    color: String;
+    alive: boolean;
+}
 
 export class Client {
     session: Session;

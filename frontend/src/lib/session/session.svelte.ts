@@ -1,6 +1,6 @@
 import type {
+    RTCServerResponse,
     StatusStartedResponse,
-    RTCServerResponse
 } from "../helper/remoteTypes";
 
 export type State =
@@ -18,6 +18,7 @@ export type State =
 
 export class Session {
     channel = $state<RTCDataChannel>();
+    mediaStream = $state<MediaStream>();
     state = $state<State>({ status: "preconnect" });
     remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
 
@@ -158,6 +159,11 @@ export class Session {
                 rtc.close();
                 throw e;
             });
+
+        rtc.addEventListener("track", (e) => {
+            e.receiver.jitterBufferTarget = 0;
+            this.mediaStream = e.streams[0];
+        });
 
         const channel = rtc.createDataChannel("control_channel", {
             negotiated: true,
