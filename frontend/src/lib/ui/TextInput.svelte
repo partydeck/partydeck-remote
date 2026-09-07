@@ -27,7 +27,13 @@
     {#if label}
         <span class={[!affixes && "hidden sr-only:block"]}>{label}</span>
     {/if}
-    <input type="text" bind:value class={["input", sizes[size]]} {...rest} />
+    <input
+        type="text"
+        bind:value
+        class={["input", sizes[size]]}
+        autofocus
+        {...rest}
+    />
 </label>
 
 <style>
@@ -38,8 +44,9 @@
     }
 
     .input {
-        background-color: var(--color-container-1);
-        border-radius: var(--radius-lg);
+        background: var(--color-container-1);
+        color: var(--color-on-container);
+        border-radius: var(--radius-md);
         border: 1px solid var(--color-border-1);
 
         &:focus {
@@ -52,6 +59,6 @@
     }
 
     .input-lg {
-        padding: calc(var(--spacing) * 1.75) calc(var(--spacing) * 4);
+        padding: calc(var(--spacing) * 2.25) calc(var(--spacing) * 5);
     }
 </style>

@@ -1,7 +1,13 @@
 // Modeled base on: https://www.w3.org/TR/gamepad/#fingerprinting-mitigation
 // for now we are just going to assume all controllers map onto this type.
-import * from "./key_mappings.json" with { type: "json" };
+import {
+    gamepadAxesToLinuxName,
+    gamepadButtonToLinuxName,
+    linuxParsedHeader,
+} from "./key_mappings.json" with { type: "json" };
 import type { RemoteInput } from "./remoteTypes";
+
+type linuxHeaderDefinedTypes = keyof typeof linuxParsedHeader;
 
 type gamepadState = {
     buttons: { pressed: boolean }[];
@@ -81,7 +87,10 @@ function checkGamepads(): RemoteInput[] {
             generatedInputs.push({
                 type: "remote_input",
                 input_type: linuxParsedHeader["EV_KEY"],
-                input_code: linuxParsedHeader[linux_name_button],
+                input_code:
+                    linuxParsedHeader[
+                        linux_name_button as linuxHeaderDefinedTypes
+                    ],
                 input_value: button_new.pressed ? 1 : 0,
             });
         }
@@ -99,7 +108,10 @@ function checkGamepads(): RemoteInput[] {
             generatedInputs.push({
                 type: "remote_input",
                 input_type: linuxParsedHeader["EV_ABS"],
-                input_code: linuxParsedHeader[linux_name_button],
+                input_code:
+                    linuxParsedHeader[
+                        linux_name_button as linuxHeaderDefinedTypes
+                    ],
                 input_value: axis_new,
             });
         }

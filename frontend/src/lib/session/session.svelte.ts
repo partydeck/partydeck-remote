@@ -1,4 +1,5 @@
 import type {
+    RTCClientMessage,
     RTCServerResponse,
     StatusStartedResponse,
 } from "../helper/remoteTypes";
@@ -51,7 +52,7 @@ export class Session {
 
         const offer = await this.addErrorMessage(
             rtc.createOffer({
-                offerToReceiveVideo: true,  // Add this
+                offerToReceiveVideo: true, // Add this
             }),
             "Failed to create offer",
         );
@@ -135,9 +136,13 @@ export class Session {
         });
         this.iceCanidateCount = 0;
         rtc.onicecandidate = () => {
-            console.log(rtc.iceGatheringState, rtc.iceConnectionState, this.iceCanidateCount)
-            this.iceCanidateCount+=1;
-        }
+            console.log(
+                rtc.iceGatheringState,
+                rtc.iceConnectionState,
+                this.iceCanidateCount,
+            );
+            this.iceCanidateCount += 1;
+        };
 
         let iceCallback = () => {};
         let iceGathering = new Promise<RTCSessionDescription>((res, rej) => {
@@ -169,9 +174,9 @@ export class Session {
             });
 
         rtc.addEventListener("track", (e) => {
-            console.log("new track!")
-            console.log(e)
-            setInterval(() => e.receiver.jitterBufferTarget = 0, 100)
+            console.log("new track!");
+            console.log(e);
+            setInterval(() => (e.receiver.jitterBufferTarget = 0), 100);
             this.mediaStream = e.streams[0];
         });
 
@@ -179,9 +184,9 @@ export class Session {
             negotiated: true,
             id: 42,
         }); // TODO fix.
-        channel.onmessage = (ev) => {
+        channel.addEventListener("message", (ev) => {
             this.channelOnMessage(JSON.parse(ev.data));
-        };
+        });
 
         let channelStart = new Promise<void>((res, rej) => {
             let statusInterval: number;
@@ -209,25 +214,29 @@ export class Session {
             channel.addEventListener("close", channelFailure);
             rtc.addEventListener("connectionstatechange", channelFailure);
 
-            channel.onopen = () => {
+            let onopen = () => {
                 this.channel = channel;
 
                 statusInterval = setInterval(() => {
                     channel.send(JSON.stringify({ type: "status" }));
                 }, 500);
 
+                channel.removeEventListener("message", onopen);
+                channel.removeEventListener("open", onopen);
+
                 res();
             };
+
+            channel.addEventListener("message", onopen);
+            channel.addEventListener("open", onopen);
         }).finally(() => {
             // Dont remove the hanlder, we want to allow the onclose and on rtc to get called to remove the interval.
         });
 
         rtc.addEventListener("connectionstatechange", () => {
-            let rtcDisconnected = [
-                "disconnected",
-                "closed",
-                "failed",
-            ].includes(rtc.connectionState);
+            let rtcDisconnected = ["disconnected", "closed", "failed"].includes(
+                rtc.connectionState,
+            );
             if (rtcDisconnected) {
                 rtc.close();
                 this.state = { status: "failed", message: "Disconnected" };
@@ -280,5 +289,9 @@ export class Session {
                 };
                 throw e;
             });
+    }
+
+    send(message: RTCClientMessage) {
+        this.channel?.send(JSON.stringify(message));
     }
 }

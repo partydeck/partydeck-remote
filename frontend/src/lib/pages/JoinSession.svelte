@@ -22,7 +22,7 @@
         status: "Waiting for remote status",
         start: "Waiting for host to start session",
         ready: "Ready",
-        failed: "Fuck",
+        failed: "Uh oh",
     };
 </script>
 
@@ -45,11 +45,12 @@
                 minlength={6}
                 maxlength={6}
                 required
+                affixes={false}
                 bind:value={code}
             />
             <Button
                 color="primary"
-                size="md-square"
+                size="lg-square"
                 class="peer-invalid:opacity-50"
             >
                 <Icon mini size="20" src={ArrowRight} />
@@ -73,21 +74,15 @@
             <div class="flex flex-col">
                 <div class="font-medium text-lg tracking-tight">Connecting</div>
                 <div class="text-sm text-zinc-400">
-                    {messages[client.session.state.status] + (client.session.state.status=="ice"?" - "+client.session.iceCanidateCount:"")}
-                </div> <!-- TODO add a "skip" button after a single ice canidate is avaliable so people can try to just skip to the connection with less ice canidates. The channel may fail, but oh well, you took that risk. -->
+                    {messages[client.session.state.status] +
+                        (client.session.state.status == "ice"
+                            ? " - " + client.session.iceCandidateCount
+                            : "")}
+                </div>
+                <!-- TODO add a "skip" button after a single ice canidate is avaliable so people can try to just skip to the connection with less ice canidates. The channel may fail, but oh well, you took that risk. -->
             </div>
         </div>
     {/if}
-    <div class="flex flex-row gap-4">
-        {#each Object.keys(messages) as iHateJavascriptObjectKeys}
-            <button
-                onclick={() =>
-                    (client.session.state.status =
-                        iHateJavascriptObjectKeys as any)}
-                >{iHateJavascriptObjectKeys}</button
-            >
-        {/each}
-    </div>
 </div>
 
 <style>

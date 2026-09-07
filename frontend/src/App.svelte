@@ -2,10 +2,10 @@
     import "./app.css";
     import JoinSession from "./lib/pages/JoinSession.svelte";
     import Session from "./lib/pages/Session.svelte";
+    import { client } from "./lib/session/client.svelte";
 
     let view = $derived<"enter-code" | "running-session">(
-        "enter-code",
-        // !client.ready ? "enter-code" : "running-session",
+        !client.ready ? "enter-code" : "running-session",
     );
 </script>
 

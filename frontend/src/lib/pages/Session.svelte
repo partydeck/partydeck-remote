@@ -22,50 +22,52 @@
             {
                 alive: true,
                 color: "#0000ffff",
-                id: 2,
+                id: 3,
                 name: "Bih 3",
             },
         ],
     );
 
     let selectedStream = $state<number>();
+    $effect(() => {
+        selectedStream;
+
+        client.session.send({ type: "select", id: selectedStream });
+    });
 </script>
 
 <div class="session-layout">
-    {#if selectedStream}
+    {#if selectedStream != undefined}
         <div class="session-container">
             <Stream session={client.session} />
         </div>
-    {/if}
-    {#if !instances}
-        WHERE ARE THEY???
     {:else}
-        <div class="instances-grid">
-            {#each instances as instance}
-                <button
-                    onclick={() => (selectedStream = instance.id)}
-                    class="instance"
-                    style="--border-color: {instance.color}; --delay-rotate:{Math.random()}"
-                >
-                    <div class="instance-preview"></div>
-                    <div class="instance-description">
-                        {instance.name}
-                    </div>
-                </button>
-            {/each}
-        </div>
+        {#if !instances}
+            WHERE ARE THEY???
+        {:else}
+            <div class="instances-grid">
+                {#each instances as instance}
+                    <button
+                        onclick={() => (selectedStream = instance.id)}
+                        class="instance"
+                    >
+                        <div class="instance-preview"></div>
+                        <div class="instance-description">
+                            {instance.name}
+                        </div>
+                    </button>
+                {/each}
+            </div>
+        {/if}
     {/if}
 </div>
 
 <style>
-    .session-layout {
-        padding: calc(var(--spacing) * 8);
-    }
-
     .instances-grid {
         display: grid;
         grid-template-columns: 1fr 1fr 1fr;
         gap: calc(var(--spacing) * 4);
+        padding: calc(var(--spacing) * 8);
     }
 
     .instance {
@@ -80,6 +82,7 @@
         overflow: hidden;
         text-align: left;
         cursor: pointer;
+        box-shadow: 4px 4px 0 0 var(--color-mist-700);
 
         transition:
             translate 100ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
@@ -101,9 +104,6 @@
         padding: calc(var(--spacing) * 6);
         border-top: 1px solid var(--color-border-1);
         background: var(--color-container-1);
-        border-bottom-left-radius: inherit;
-        border-bottom-right-radius: inherit;
-        border-bottom: 8px solid var(--color-border-1); /*oklch(25% 0.006 285.885);*/
     }
 
     .session-container {
