@@ -21,6 +21,7 @@ export class Session {
     mediaStream = $state<MediaStream>();
     state = $state<State>({ status: "preconnect" });
     remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
+    iceCanidateCount = $state<number>(0);
 
     private getWsUrl({ code, offer }: { code: string; offer: string }): URL {
         const url = new URL(window.location.toString());
@@ -49,7 +50,9 @@ export class Session {
         // rtc.createDataChannel(""); // Required to open a connection. if no other channels exist.
 
         const offer = await this.addErrorMessage(
-            rtc.createOffer(),
+            rtc.createOffer({
+                offerToReceiveVideo: true,  // Add this
+            }),
             "Failed to create offer",
         );
         await this.addErrorMessage(
@@ -119,17 +122,22 @@ export class Session {
                     urls: [
                         "stun:stun.l.google.com:19302",
                         "stun:stun1.l.google.com:19302",
-                        "stun:stun2.l.google.com:19302",
-                        "stun:stun3.l.google.com:19302",
-                        "stun:stun4.l.google.com:19302",
+                        // "stun:stun2.l.google.com:19302",
+                        // "stun:stun3.l.google.com:19302",
+                        // "stun:stun4.l.google.com:19302",
                     ],
                 },
-                { urls: ["stun:stun.moonlight-stream.org:3478"] },
-                { urls: ["stun:stun.voip.blackberry.com:3478"] },
+                // { urls: ["stun:stun.moonlight-stream.org:3478"] },
+                // { urls: ["stun:stun.voip.blackberry.com:3478"] },
                 { urls: ["stun:stun.nextcloud.com:443"] },
-                { urls: ["stun:global.stun.twilio.com:3478"] },
+                // { urls: ["stun:global.stun.twilio.com:3478"] },
             ],
         });
+        this.iceCanidateCount = 0;
+        rtc.onicecandidate = () => {
+            console.log(rtc.iceGatheringState, rtc.iceConnectionState, this.iceCanidateCount)
+            this.iceCanidateCount+=1;
+        }
 
         let iceCallback = () => {};
         let iceGathering = new Promise<RTCSessionDescription>((res, rej) => {
@@ -161,7 +169,9 @@ export class Session {
             });
 
         rtc.addEventListener("track", (e) => {
-            e.receiver.jitterBufferTarget = 0;
+            console.log("new track!")
+            console.log(e)
+            setInterval(() => e.receiver.jitterBufferTarget = 0, 100)
             this.mediaStream = e.streams[0];
         });
 
@@ -210,6 +220,18 @@ export class Session {
             };
         }).finally(() => {
             // Dont remove the hanlder, we want to allow the onclose and on rtc to get called to remove the interval.
+        });
+
+        rtc.addEventListener("connectionstatechange", () => {
+            let rtcDisconnected = [
+                "disconnected",
+                "closed",
+                "failed",
+            ].includes(rtc.connectionState);
+            if (rtcDisconnected) {
+                rtc.close();
+                this.state = { status: "failed", message: "Disconnected" };
+            }
         });
 
         return { rtc, iceGathering, channel, channelStart };

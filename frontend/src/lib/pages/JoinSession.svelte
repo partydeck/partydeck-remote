@@ -73,8 +73,8 @@
             <div class="flex flex-col">
                 <div class="font-medium text-lg tracking-tight">Connecting</div>
                 <div class="text-sm text-zinc-400">
-                    {messages[client.session.state.status]}
-                </div>
+                    {messages[client.session.state.status] + (client.session.state.status=="ice"?" - "+client.session.iceCanidateCount:"")}
+                </div> <!-- TODO add a "skip" button after a single ice canidate is avaliable so people can try to just skip to the connection with less ice canidates. The channel may fail, but oh well, you took that risk. -->
             </div>
         </div>
     {/if}
