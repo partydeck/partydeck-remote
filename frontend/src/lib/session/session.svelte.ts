@@ -23,6 +23,7 @@ export class Session {
     state = $state<State>({ status: "preconnect" });
     remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
     iceCanidateCount = $state<number>(0);
+    finishIceGathering = ()=>{}
 
     private getWsUrl({ code, offer }: { code: string; offer: string }): URL {
         const url = new URL(window.location.toString());
@@ -156,13 +157,17 @@ export class Session {
                         break;
                 }
                 if (rtc.iceGatheringState === "complete") {
-                    const answer = rtc.localDescription;
-                    if (answer == null) return rej("Ice failed to connect");
-                    res(answer);
+                    this.finishIceGathering?.();
                 }
             };
             rtc.addEventListener("icegatheringstatechange", iceCallback);
             rtc.addEventListener("connectionstatechange", iceCallback);
+            this.finishIceGathering = () => {
+                this.finishIceGathering = () => {}
+                const answer = rtc.localDescription;
+                if (answer == null) return rej("Ice failed to connect");
+                res(answer);
+            };
         })
             .finally(() => {
                 rtc.removeEventListener("icegatheringstatechange", iceCallback);

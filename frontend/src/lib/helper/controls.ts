@@ -25,7 +25,6 @@ export function containerMouseEventCB(evt: MouseEvent) {
 }
 export function containerKeyEventCB(evt: KeyboardEvent) {
     let input = keyEventToRemoteInput(evt);
-    console.log(input)
     if (input) session.send(input);
 }
 setInterval(() => {

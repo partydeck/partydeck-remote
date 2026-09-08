@@ -30,7 +30,7 @@ export class Client {
 
     get ready() {
         return (
-            this.session.state.status == "start" ||
+            // this.session.state.status == "start" ||
             this.session.state.status == "ready"
         );
     }

@@ -50,6 +50,7 @@
                     <button
                         onclick={() => (selectedStream = instance.id)}
                         class="instance"
+                        style={`--inst-color: ${instance.color}`}
                     >
                         <div class="instance-preview"></div>
                         <div class="instance-description">
@@ -103,7 +104,8 @@
     .instance-description {
         padding: calc(var(--spacing) * 6);
         border-top: 1px solid var(--color-border-1);
-        background: var(--color-container-1);
+        background: var(--instance-color);
+        /* background: var(--color-container-1); */
     }
 
     .session-container {
