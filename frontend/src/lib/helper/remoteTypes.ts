@@ -3,9 +3,9 @@ export type SelectMessage = { type: "select"; id?: number };
 
 export type RemoteInput = {
     type: "remote_input";
-    input_type: Number;
-    input_code: Number;
-    input_value: Number;
+    input_type: Number; // I can type this if we want as we only use EV_KEY, EV_ABS, EV_REL. 
+    input_code: Number; // TOO many options
+    input_value: Number; // Too many options
 };
 export type RTCClientMessage = StatusMessage | SelectMessage | RemoteInput;
 
