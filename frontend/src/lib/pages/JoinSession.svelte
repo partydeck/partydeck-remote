@@ -76,27 +76,38 @@
                         <Icon src={ArrowPath} mini />
                     </div>
                 {/if}
-
             </div>
             <div class="flex flex-col">
                 {#if client.session.state.status == "start"}
-                    <div class="font-medium text-lg tracking-tight">Connected!</div>
+                    <div class="font-medium text-lg tracking-tight">
+                        Connected!
+                    </div>
                 {:else}
-                    <div class="font-medium text-lg tracking-tight">Connecting</div>
+                    <div class="font-medium text-lg tracking-tight">
+                        Connecting
+                    </div>
                 {/if}
 
                 {#if client.session.state.status == "ice"}
                     <div class="text-sm text-zinc-400">
-                        {messages[client.session.state.status] +" - " + client.session.iceCanidateCount}
+                        {messages[client.session.state.status] +
+                            " - " +
+                            client.session.iceCanidateCount}
                     </div>
-                    <Button size="md" radius="md" class=".btn-primary" onclick={() => client.session.finishIceGathering?.()}>Skip gathering</Button>
-
+                    <Button
+                        size="md"
+                        radius="md"
+                        color="primary"
+                        onclick={() => client.session.finishIceGathering?.()}
+                    >
+                        Skip gathering
+                    </Button>
                 {:else}
                     <div class="text-sm text-zinc-400">
                         {messages[client.session.state.status]}
                     </div>
                 {/if}
-                
+
                 <!-- TODO add a "skip" button after a single ice canidate is avaliable so people can try to just skip to the connection with less ice canidates. The channel may fail, but oh well, you took that risk. -->
             </div>
         </div>

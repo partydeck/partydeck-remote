@@ -9,7 +9,7 @@ type evtKeyTypes = keyof typeof keyToAssumedCode;
 type KeyCodeTypes = keyof typeof codeToLinuxNames;
 type linuxHeaderDefinedTypes = keyof typeof linuxParsedHeader;
 
-export function keyEventToLinuxKey(evt: KeyboardEvent): Number {
+function keyEventToLinux(evt: KeyboardEvent): Number {
     let code = evt.code;
     if (!code || code.length == 0) {
         code = keyToAssumedCode[evt.key as evtKeyTypes];
@@ -26,13 +26,11 @@ export function keyEventToLinuxKey(evt: KeyboardEvent): Number {
     return linux_id;
 }
 
-export function keyEventToRemoteInput(
-    evt: KeyboardEvent,
-): RemoteInput | undefined {
+export function translateKeyEvt(evt: KeyboardEvent): RemoteInput | undefined {
     if (!(evt.type == "keyup" || evt.type == "keydown") || evt.repeat)
         return undefined;
     let key_pressed = evt.type == "keydown";
-    let linux_key = keyEventToLinuxKey(evt);
+    let linux_key = keyEventToLinux(evt);
 
     return {
         type: "remote_input",

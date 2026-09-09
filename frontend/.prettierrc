@@ -1,3 +1,4 @@
 {
-    "tabs": true
+    "tabs": true,
+    "htmlWhitespaceSensitivity": "ignore"
 }

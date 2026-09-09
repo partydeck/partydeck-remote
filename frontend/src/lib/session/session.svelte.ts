@@ -2,7 +2,7 @@ import type {
     RTCClientMessage,
     RTCServerResponse,
     StatusStartedResponse,
-} from "../helper/remoteTypes";
+} from "../controls/remoteTypes";
 
 export type State =
     | { status: "preconnect" }
@@ -23,7 +23,7 @@ export class Session {
     state = $state<State>({ status: "preconnect" });
     remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
     iceCanidateCount = $state<number>(0);
-    finishIceGathering = ()=>{}
+    finishIceGathering = () => {};
 
     private getWsUrl({ code, offer }: { code: string; offer: string }): URL {
         const url = new URL(window.location.toString());
@@ -163,7 +163,7 @@ export class Session {
             rtc.addEventListener("icegatheringstatechange", iceCallback);
             rtc.addEventListener("connectionstatechange", iceCallback);
             this.finishIceGathering = () => {
-                this.finishIceGathering = () => {}
+                this.finishIceGathering = () => {};
                 const answer = rtc.localDescription;
                 if (answer == null) return rej("Ice failed to connect");
                 res(answer);

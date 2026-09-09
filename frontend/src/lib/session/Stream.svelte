@@ -5,10 +5,12 @@
         Icon,
         Variable,
     } from "svelte-hero-icons";
+    import { translateKeyEvt } from "../controls/keyTranslation";
+    import { translateMouseEvent } from "../controls/mouse";
     import Button from "../ui/Button.svelte";
     import ButtonGroup from "../ui/ButtonGroup.svelte";
+    import { client } from "./client.svelte";
     import { Session } from "./session.svelte";
-    import { containerKeyEventCB, containerMouseEventCB } from "../helper/controls";
 
     interface Props {
         session: Session;
@@ -16,19 +18,17 @@
 
     let { session }: Props = $props();
 
-    let videoContainer = $state<HTMLDivElement>();
     let video = $state<HTMLVideoElement>();
+    let inputSurface = $state<HTMLCanvasElement>();
 
     async function focusStream() {
-        let a = navigator?.keyboard?.lock();
-        if (a) await a;
-        let b = videoContainer?.requestPointerLock();
-        if (b) await b;
+        await navigator?.keyboard?.lock();
+        await inputSurface?.requestPointerLock();
     }
 
     async function fullscreenStream() {
         focusStream();
-        videoContainer?.requestFullscreen();
+        video?.requestFullscreen();
     }
 
     $effect(() => {
@@ -36,39 +36,48 @@
             video.srcObject = session.mediaStream;
         }
     });
+
+    const keyEvent = (evt: KeyboardEvent) => {
+        const input = translateKeyEvt(evt);
+        if (input) client.session.send(input);
+    };
+
+    const mouseEvent = (evt: MouseEvent) => {
+        for (let inputs of translateMouseEvent(evt)) {
+            client.session.send(inputs);
+        }
+    };
 </script>
 
-<svelte:window 
-    onkeydown={containerKeyEventCB}
-    onkeyup={containerKeyEventCB}
-/>
+<svelte:window onkeydown={keyEvent} onkeyup={keyEvent} />
+
 <!--svelte-ignore a11y_click_events_have_key_events-->
 <div class="stream-container">
-<!--svelte-ignore a11y_no_static_element_interactions-->
-    <div 
-        class="video-container" 
-        bind:this={videoContainer}
-
-        onmouseup={containerMouseEventCB}
-        onmousedown={containerMouseEventCB}
-        onmousemove={containerMouseEventCB}
-        // onpointermove={containerPointerEventCB}
-        // onpointerup={containerPointerEventCB}
-        // onpointerdown={containerPointerEventCB}
-        >
+    <!--svelte-ignore a11y_no_static_element_interactions-->
+    <div class="video-container">
         {#if session.mediaStream}
             <video
                 bind:this={video}
-                onclick={focusStream}
                 autoplay
                 muted
                 playsinline
+                tabindex="-1"
+                controls={false}
             ></video>
+
+            <canvas
+                bind:this={inputSurface}
+                tabindex="0"
+                aria-label="Move yo mouse here. If you are blind why are you using this app"
+                onclick={focusStream}
+                onmouseup={mouseEvent}
+                onmousedown={mouseEvent}
+                onmousemove={mouseEvent}
+            >
+            </canvas>
         {:else}
             <div>
-                <p>
-                    Loading or shi
-                </p>
+                <p>Loading or shi</p>
             </div>
         {/if}
     </div>
@@ -90,29 +99,41 @@
 
 <style>
     .stream-container {
-        min-width: 100vw;
-        min-height: 100vh;
+        width: 100vw;
+        height: 100vh;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         padding: calc(var(--spacing) * 4);
         gap: calc(var(--spacing) * 4);
+        min-height: 0;
     }
 
-
     .video-container {
+        max-width: 100%;
+        max-height: 100%;
         display: flex;
         align-items: center;
         justify-content: center;
-    }
-
-    .video-container > * {
-        background-color: darkslategrey;
+        min-height: 0;
     }
 
     video {
+        width: 100%;
+        height: 100%;
+        user-select: none;
+        pointer-events: none;
         border-radius: var(--radius-xl);
+        min-height: 0;
+    }
+
+    canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        outline: none;
     }
 
     .stream-controls {
