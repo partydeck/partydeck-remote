@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { ArrowPath, ArrowRight, Icon } from "svelte-hero-icons";
+    import { ArrowPath, ArrowRight, Check, Icon } from "svelte-hero-icons";
     import { client } from "../session/client.svelte";
     import type { State } from "../session/session.svelte";
     import Button from "../ui/Button.svelte";
@@ -67,12 +67,24 @@
                     "text-zinc-400",
                 ]}
             >
-                <div class={["animate-spin", "w-6 h-6"]}>
-                    <Icon src={ArrowPath} mini />
-                </div>
+                {#if client.session.state.status == "start"}
+                    <div class={["w-6 h-6"]}>
+                        <Icon src={Check} mini />
+                    </div>
+                {:else}
+                    <div class={["animate-spin", "w-6 h-6"]}>
+                        <Icon src={ArrowPath} mini />
+                    </div>
+                {/if}
+
             </div>
             <div class="flex flex-col">
-                <div class="font-medium text-lg tracking-tight">Connecting</div>
+                {#if client.session.state.status == "start"}
+                    <div class="font-medium text-lg tracking-tight">Connected!</div>
+                {:else}
+                    <div class="font-medium text-lg tracking-tight">Connecting</div>
+                {/if}
+
                 {#if client.session.state.status == "ice"}
                     <div class="text-sm text-zinc-400">
                         {messages[client.session.state.status] +" - " + client.session.iceCanidateCount}

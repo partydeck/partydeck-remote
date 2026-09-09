@@ -104,7 +104,9 @@
     .instance-description {
         padding: calc(var(--spacing) * 6);
         border-top: 1px solid var(--color-border-1);
-        background: var(--instance-color);
+        background: var(--inst-color);
+        color: contrast-color(var(--inst-color));
+
         /* background: var(--color-container-1); */
     }
 
