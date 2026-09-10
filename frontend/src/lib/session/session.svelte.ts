@@ -24,6 +24,7 @@ export class Session {
     remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
     iceCanidateCount = $state<number>(0);
     finishIceGathering = () => {};
+    closeRTC = () => {}
 
     private getWsUrl({ code, offer }: { code: string; offer: string }): URL {
         const url = new URL(window.location.toString());
@@ -135,6 +136,8 @@ export class Session {
                 // { urls: ["stun:global.stun.twilio.com:3478"] },
             ],
         });
+        this.closeRTC = () => {rtc.close()}
+
         this.iceCanidateCount = 0;
         rtc.onicecandidate = () => {
             console.log(
@@ -298,5 +301,11 @@ export class Session {
 
     send(message: RTCClientMessage) {
         this.channel?.send(JSON.stringify(message));
+    }
+
+    async closeSession() {
+        this.closeRTC();
+        // TODO close the webrtc connection / stop waiting for connection.
+        this.state = {"status": "preconnect"}
     }
 }

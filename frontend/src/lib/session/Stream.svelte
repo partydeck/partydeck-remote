@@ -1,5 +1,6 @@
 <script lang="ts">
     import {
+    ArrowLeft,
         ArrowsPointingOut,
         Cog6Tooth,
         Icon,
@@ -14,9 +15,10 @@
 
     interface Props {
         session: Session;
+        selectedStream: number | undefined
     }
 
-    let { session }: Props = $props();
+    let { session, selectedStream = $bindable() }: Props = $props();
 
     let video = $state<HTMLVideoElement>();
     let inputSurface = $state<HTMLCanvasElement>();
@@ -84,6 +86,9 @@
 
     <div class="stream-controls">
         <ButtonGroup>
+            <Button size="md-square" radius="full" onclick={() => {selectedStream = undefined}}>
+                <Icon src={ArrowLeft} solid size="28" />
+            </Button>
             <Button size="md-square" radius="full">
                 <Icon src={Cog6Tooth} solid size="28" />
             </Button>

@@ -6,40 +6,32 @@
     // nothing's changed at all?
 
     let instances = $derived(
-        client.session.remoteStatus?.instances ?? [
-            {
-                alive: true,
-                color: "#ff0000ff",
-                id: 1,
-                name: "Bih",
-            },
-            {
-                alive: true,
-                color: "#00ff00ff",
-                id: 2,
-                name: "Bih 2",
-            },
-            {
-                alive: true,
-                color: "#0000ffff",
-                id: 3,
-                name: "Bih 3",
-            },
-        ],
+        client.session.remoteStatus?.instances ?? [],
     );
 
     let selectedStream = $state<number>();
     $effect(() => {
         selectedStream;
-
+        // Todo should we have a option for enable / disable video stream here?
         client.session.send({ type: "select", id: selectedStream });
     });
+    $effect(() => { // TODO may run too often
+        client.session.remoteStatus;
+        
+        let selectedInstanceAlive = client.session.remoteStatus && 
+            client.session.remoteStatus?.instances.some((instance) => {
+            return instance.id == selectedStream && instance.alive
+        })
+
+
+        if (!selectedInstanceAlive && selectedStream != undefined) selectedStream = undefined;
+    })
 </script>
 
 <div class="session-layout">
     {#if selectedStream != undefined}
         <div class="session-container">
-            <Stream session={client.session} />
+            <Stream session={client.session} bind:selectedStream={selectedStream} />
         </div>
     {:else}
         {#if !instances}
@@ -51,6 +43,7 @@
                         onclick={() => (selectedStream = instance.id)}
                         class="instance"
                         style={`--inst-color: ${instance.color}`}
+                        disabled={!instance.alive}
                     >
                         <div class="instance-preview"></div>
                         <div class="instance-description">
@@ -89,13 +82,20 @@
             translate 100ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
             filter 100ms linear;
 
+        --inst-color-mixed: var(--inst-color);
+
         &:hover {
             translate: 0% -4px;
             filter: brightness(95%);
             transition: translate 100ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
         }
-    }
 
+        &:disabled {
+            --inst-color-mixed: color-mix(in oklab, var(--inst-color), #000 70%);
+            border-bottom: 5px solid red;
+            margin-bottom: -5px;
+        }
+    }
     .instance-preview {
         flex: 1 1;
         background-color: var(--color-container-2);
@@ -104,8 +104,8 @@
     .instance-description {
         padding: calc(var(--spacing) * 6);
         border-top: 1px solid var(--color-border-1);
-        background: var(--inst-color);
-        color: contrast-color(var(--inst-color));
+        background: var(--inst-color-mixed);
+        color: contrast-color(var(--inst-color-mixed));
 
         /* background: var(--color-container-1); */
     }

@@ -16,17 +16,15 @@ export class Client {
 
     async startSession(code: string) {
         await this.session.init(code).catch((e) => {
-            console.log(
-                "The following may help with that error: ",
-                `https://chatgpt.com/?q=Help%20%me%20fix%20this%20${encodeURIComponent(e)}`,
-            );
-            throw e;
-            // window.open(
+            // console.log(
+            //     "The following may help with that error: ",
             //     `https://chatgpt.com/?q=Help%20%me%20fix%20this%20${encodeURIComponent(e)}`,
             // );
+            throw e;
         });
-        // if [!ready] ( println!(*console.log "oops {:?}")}
     }
+
+    
 
     get ready() {
         return (

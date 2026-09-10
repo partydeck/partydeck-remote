@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { ArrowPath, ArrowRight, Check, Icon } from "svelte-hero-icons";
+    import { ArrowPath, ArrowRight, Check, ExclamationTriangle, Home, Icon } from "svelte-hero-icons";
     import { client } from "../session/client.svelte";
     import type { State } from "../session/session.svelte";
     import Button from "../ui/Button.svelte";
@@ -67,9 +67,11 @@
                     "text-zinc-400",
                 ]}
             >
-                {#if client.session.state.status == "start"}
+                {#if client.session.state.status == "start" || client.session.state.status == "failed"}
                     <div class={["w-6 h-6"]}>
-                        <Icon src={Check} mini />
+                        <Icon src={
+                            {start: Check, failed: ExclamationTriangle}[client.session.state.status]
+                        } mini />
                     </div>
                 {:else}
                     <div class={["animate-spin", "w-6 h-6"]}>
@@ -102,10 +104,23 @@
                     >
                         Skip gathering
                     </Button>
+                
                 {:else}
                     <div class="text-sm text-zinc-400">
                         {messages[client.session.state.status]}
                     </div>
+                {/if}
+                {#if client.session.state.status == "failed" || client.session.state.status == "start" }
+                    <Button
+                        size="md"
+                        radius="md"
+                        color="primary"
+                        onclick={() => {client.session.closeSession()}}
+                    >
+                        <Icon class={["w-6 h-6 inline"]} src={
+                            Home
+                        } mini /> Home
+                    </Button>
                 {/if}
 
                 <!-- TODO add a "skip" button after a single ice canidate is avaliable so people can try to just skip to the connection with less ice canidates. The channel may fail, but oh well, you took that risk. -->
