@@ -18,5 +18,6 @@ export function containerKeyEventCB(evt: KeyboardEvent) {}
 setInterval(() => {
     for (let inputs of checkGamepads()) {
         client.session.send(inputs);
+        // console.log(inputs);
     }
 }, 25);

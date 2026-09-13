@@ -68,8 +68,9 @@ function checkGamepads(): RemoteInput[] {
     ].toSorted((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
 
     for (let gamepad of gamepads) {
-        if ((gamepad.timestamp ?? 0) >= (lastGamepadState.timestamp ?? 0))
+        if ((lastGamepadState.timestamp ?? 0) >= (gamepad.timestamp ?? 0))
             continue;
+
         lastGamepadState.timestamp = gamepad.timestamp;
 
         for (let button_idx in gamepad.buttons) {

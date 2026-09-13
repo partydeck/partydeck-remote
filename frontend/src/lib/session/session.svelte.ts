@@ -14,14 +14,29 @@ export type State =
     | { status: "control" }
     | { status: "status" }
     | { status: "start" }
-    | { status: "ready"; remote: StatusStartedResponse }
+    | { status: "ready" }
     | { status: "failed"; message: string };
 
 export class Session {
     channel = $state<RTCDataChannel>();
-    mediaStream = $state<MediaStream>();
-    state = $state<State>({ status: "preconnect" });
-    remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
+    // mediaStream = $state<MediaStream>();
+    // state = $state<State>({ status: "preconnect" });
+    // remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
+
+    // TODO remove, testing code
+    mediaStream = $state<MediaStream>(new MediaStream());
+    state = $state<State>({ status: "ready" });
+    remoteStatus = $state<StatusStartedResponse | undefined>({
+        type: "status_started",
+        instances: [{
+            "id": 0,
+            "name": "Instance 1",
+            "color": "ASD",
+            "alive": true,
+        }],
+        has_controller_support: true,
+    });
+
     iceCanidateCount = $state<number>(0);
     finishIceGathering = () => {};
     closeRTC = () => {}
@@ -95,15 +110,13 @@ export class Session {
     async channelOnMessage(message: RTCServerResponse) {
         switch (message.type) {
             case "status_started":
-                this.state = { status: "ready", remote: message };
+                this.state = { status: "ready" };
                 this.remoteStatus = message;
-                // console.log("started", message.has_controller_support);
                 break;
 
             case "status_not_started":
                 this.state = { status: "start" };
                 this.remoteStatus = undefined;
-                // console.log("Not started")
                 break;
 
             default:
@@ -184,7 +197,8 @@ export class Session {
         rtc.addEventListener("track", (e) => {
             console.log("new track!");
             console.log(e);
-            setInterval(() => (e.receiver.jitterBufferTarget = 0), 100);
+            
+            setInterval(() => {e.receiver.jitterBufferTarget = 0;}, 100);
             this.mediaStream = e.streams[0];
         });
 
@@ -307,5 +321,12 @@ export class Session {
         this.closeRTC();
         // TODO close the webrtc connection / stop waiting for connection.
         this.state = {"status": "preconnect"}
+    }
+}
+
+
+declare global {
+    interface RTCRtpReceiver {
+        jitterBufferTarget?: number;
     }
 }

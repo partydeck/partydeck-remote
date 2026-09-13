@@ -12,6 +12,8 @@
     import ButtonGroup from "../ui/ButtonGroup.svelte";
     import { client } from "./client.svelte";
     import { Session } from "./session.svelte";
+    import {onScreenGamepad} from "../controls/onScreenGamepad"
+    import "../controls/controls"
 
     interface Props {
         session: Session;
@@ -30,7 +32,8 @@
 
     async function fullscreenStream() {
         focusStream();
-        video?.requestFullscreen();
+        // video?.requestFullscreen();
+        inputSurface?.requestFullscreen();
     }
 
     $effect(() => {
@@ -70,11 +73,16 @@
             <canvas
                 bind:this={inputSurface}
                 tabindex="0"
-                aria-label="Move yo mouse here. If you are blind why are you using this app"
-                onclick={focusStream}
-                onmouseup={mouseEvent}
-                onmousedown={mouseEvent}
-                onmousemove={mouseEvent}
+                aria-label="Move yo mouse here."
+                // onclick={focusStream}
+                // onmouseup={mouseEvent}
+                // onmousedown={mouseEvent}
+                // onmousemove={mouseEvent}
+
+                onpointerdown={(e) => {onScreenGamepad.input(e)}}
+                onpointermove={(e) => {onScreenGamepad.input(e)}}
+                onpointerup={(e) => {onScreenGamepad.input(e)}}
+                style="touch-action: none"
             >
             </canvas>
         {:else}
