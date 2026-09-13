@@ -50,6 +50,7 @@ const screenControllerVirtual: standardGamepadState = {
 };
 
 function checkGamepads(): RemoteInput[] {
+    // console.log(screenControllerVirtual)
     let generatedInputs: RemoteInput[] = [];
 
     let gamepads: gamepadState[] = [
@@ -78,9 +79,9 @@ function checkGamepads(): RemoteInput[] {
             let button_old = lastGamepadState.buttons[button_idx] ?? {
                 pressed: false,
             };
-            if (button_new.pressed == button_old.pressed) continue;
+            if (button_new.pressed === button_old.pressed) continue;
 
-            lastGamepadState.buttons[button_idx] = button_new; // Should be safe as a copy rather than refrence because of expantion above. I love javascript.
+            lastGamepadState.buttons[button_idx] = { pressed: button_new.pressed }; // Should be safe as a copy rather than refrence because of expantion above. I love javascript.
 
             let linux_name_button = gamepadButtonToLinuxName[button_idx];
             if (!linux_name_button) continue;

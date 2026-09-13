@@ -1,30 +1,32 @@
-import {screenControllerVirtual} from "./gamepad";
+import { checkAndSendGamepads } from "./controls";
+import { screenControllerVirtual } from "./gamepad";
 
 // All xy are 0-1.
 type GamepadLayout = {
     // X, Y
-    buttons: ({x: number, y: number, pid?: number} | undefined)[] & {length: 15},
+    buttons: ({x: number, y: number, w: number, h: number, pid?: number} | undefined)[] & {length: 15},
     sticks: {x: number, y: number, pid?: number}[] & {length: 2}
 }
 
 // Pids are used to denote if a button is currently pressed, and if so, who is pressing it, so when they release, we release the button.
+// W and H are values from min(height, width) so its square on any monitor.
 const DefaultGamepadLayout: GamepadLayout = {
     buttons: [
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
-        {x: 0, y: 0, pid: undefined},
+        {x: 0.0, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.1, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.2, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.3, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.4, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.5, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.6, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.7, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.8, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.9, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.0, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.1, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.2, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.3, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.4, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
     ],
     sticks: [
         {x: 0, y: 0, pid: undefined},
@@ -32,8 +34,15 @@ const DefaultGamepadLayout: GamepadLayout = {
     ]
 }
 
+function minScale(size: number): number {
+    let wWidth = window.innerWidth
+    let wHeight = window.innerHeight
+    return size * Math.min(wWidth,wHeight)
+}
+
 export class OnScreenGamepad {
     layout: GamepadLayout = DefaultGamepadLayout;
+    layoutMode: boolean = false;
 
     get stickSize(): number {
         let wWidth = window.innerWidth
@@ -72,8 +81,8 @@ export class OnScreenGamepad {
             ctx.save();
 
             // Background
-            ctx.fillStyle = "#00000022";
             ctx.beginPath();
+            ctx.fillStyle = "#00000022";
             ctx.moveTo(start_stick_pos[0], start_stick_pos[1]);
             ctx.arc(start_stick_pos[0], start_stick_pos[1], this.stickSize, 0, Math.PI*2);
             ctx.fill();
@@ -88,17 +97,17 @@ export class OnScreenGamepad {
 
             // Line to outside.
             ctx.beginPath();
-            ctx.moveTo(start_stick_pos[0], start_stick_pos[1]);
-            ctx.lineTo(final_stick_pos[0], final_stick_pos[1]);
-            ctx.setLineDash([this.stickSize/21, 3*this.stickSize/21]);
-            ctx.lineWidth = this.stickSize/20;
             ctx.lineCap = "round";
             ctx.strokeStyle = "#44449955";
+            ctx.setLineDash([this.stickSize/21, 3*this.stickSize/21]);
+            ctx.lineWidth = this.stickSize/20;
+            ctx.moveTo(start_stick_pos[0], start_stick_pos[1]);
+            ctx.lineTo(final_stick_pos[0], final_stick_pos[1]);
             ctx.stroke();
 
             // lil nub
-            ctx.fillStyle = "#44444422";
             ctx.beginPath();
+            ctx.fillStyle = "#44444422";
             ctx.moveTo(final_stick_pos[0], final_stick_pos[1]);
             ctx.arc(final_stick_pos[0], final_stick_pos[1], this.stickSize/5, 0, Math.PI*2);
             ctx.fill();
@@ -106,7 +115,25 @@ export class OnScreenGamepad {
             ctx.restore();
         }
 
-        
+        for (let [button_idx, button] of this.layout.buttons.entries()) {
+            if (button == undefined) continue;
+
+            ctx.save();
+
+
+            ctx.beginPath();
+            ctx.fillStyle = `hsl(${button_idx/15*360}deg, 50%, 50%)`;
+            ctx.roundRect(
+                button.x * wWidth, 
+                button?.y * wHeight, 
+                minScale(button?.w), 
+                minScale(button?.h), 
+                10
+            );
+            ctx.fill();
+
+            ctx.restore();
+        }        
     }
 
     input(evt: PointerEvent) {
@@ -121,6 +148,22 @@ export class OnScreenGamepad {
 
             // Idk now to get a button, because like what size are they?
 
+            for (let [button_idx, button] of this.layout.buttons.entries()) {
+                if (button == undefined || button?.pid != undefined) continue;
+
+                if (!(evt.pageX > button.x * wWidth  && evt.pageX < button.x * wWidth  + minScale(button.w))) continue;
+                if (!(evt.pageY > button.y * wHeight && evt.pageY < button.y * wHeight + minScale(button.h))) continue;
+
+                button.pid = evt.pointerId;
+
+                if (!this.layoutMode) {
+                    screenControllerVirtual.buttons[button_idx].pressed = true;
+                    screenControllerVirtual.timestamp = performance.now();
+                }
+
+                return;
+            }
+
 
             // If we have to make it a stick.
             let stick_idx = (scaledX > 0.5)?1:0;
@@ -131,42 +174,62 @@ export class OnScreenGamepad {
             (evt.target as HTMLElement).setPointerCapture(evt.pointerId);
         })();
 
+
+        // Pointer move. This is before pointer up, so we get a final update before we unbind.
+        for (let [sticks_idx, stick] of this.layout.sticks.entries()) {
+            if (stick?.pid !== evt.pointerId) continue;
+            
+            let [deltaX, deltaY] = [
+                (evt.pageX - stick.x*wWidth) / this.stickSize,
+                (evt.pageY - stick.y*wHeight) / this.stickSize,
+            ];
+
+            let dist_div = Math.max(Math.sqrt(deltaX**2 + deltaY**2), 1);
+
+            const clamp = (delta: number) => Math.min(Math.max((delta/dist_div)*32768, -32768), 32767);
+            
+            screenControllerVirtual.axes[(sticks_idx-0)*2+0] = clamp(deltaX);
+            screenControllerVirtual.axes[(sticks_idx-0)*2+1] = clamp(deltaY);
+
+            screenControllerVirtual.timestamp = performance.now();
+            
+        }
+        for (let [button_idx, button] of this.layout.buttons.entries()) {
+            if (button?.pid !== evt.pointerId) continue;
+
+            if (this.layoutMode) {
+                button.x = (evt.pageX-minScale(button.w)/2) / wWidth;
+                button.y = (evt.pageY-minScale(button.h)/2) / wHeight;
+            }
+        }
+
+
+
         if (evt.type == "pointerup") {
             for (let [button_idx, button] of this.layout.buttons.entries()) {
-                if (button?.pid === evt.pointerId) {
-                    button.pid = undefined;
+                if (button?.pid !== evt.pointerId) continue;
+                button.pid = undefined;
+
+                if (!this.layoutMode) {
                     screenControllerVirtual.buttons[button_idx].pressed = false;
+                    screenControllerVirtual.timestamp = performance.now();
                 }
             }
 
             for (let [sticks_idx, stick] of this.layout.sticks.entries()) {
-                if (stick?.pid === evt.pointerId) {
-                    stick.pid = undefined;
-                    screenControllerVirtual.axes[(sticks_idx-0)*2+0] = 0;
-                    screenControllerVirtual.axes[(sticks_idx-0)*2+1] = 0;
-                }
-            }
-        }
+                if (stick?.pid !== evt.pointerId) continue;
+                stick.pid = undefined;
 
-        for (let [sticks_idx, stick] of this.layout.sticks.entries()) {
-            if (stick?.pid === evt.pointerId) {
-                let [deltaX, deltaY] = [
-                    (evt.pageX - stick.x*wWidth) / this.stickSize,
-                    (evt.pageY - stick.y*wHeight) / this.stickSize,
-                ];
-
-                let dist_div = Math.max(Math.sqrt(deltaX**2 + deltaY**2), 1);
-
-                const clamp = (delta: number) => Math.min(Math.max((delta/dist_div)*32768, -32768), 32767);
-                
-                screenControllerVirtual.axes[(sticks_idx-0)*2+0] = clamp(deltaX);
-                screenControllerVirtual.axes[(sticks_idx-0)*2+1] = clamp(deltaY);
-
+                screenControllerVirtual.axes[(sticks_idx-0)*2+0] = 0;
+                screenControllerVirtual.axes[(sticks_idx-0)*2+1] = 0;
                 screenControllerVirtual.timestamp = performance.now();
             }
         }
 
+        
         this.paintCanvas(evt.target as HTMLCanvasElement);
+
+        checkAndSendGamepads();
     }
 }
 

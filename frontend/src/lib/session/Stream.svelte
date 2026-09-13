@@ -100,7 +100,7 @@
             <Button size="md-square" radius="full">
                 <Icon src={Cog6Tooth} solid size="28" />
             </Button>
-            <Button size="md-square" radius="full">
+            <Button size="md-square" radius="full" onclick={() => {onScreenGamepad.layoutMode = !onScreenGamepad.layoutMode; console.log(onScreenGamepad.layoutMode)}}>
                 <Icon src={Variable} solid size="28" />
             </Button>
             <Button size="md-square" radius="full" onclick={fullscreenStream}>

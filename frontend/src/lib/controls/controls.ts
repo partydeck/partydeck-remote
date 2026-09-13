@@ -15,9 +15,13 @@ declare global {
 // Todo not send this always
 export function containerMouseEventCB(evt: MouseEvent) {}
 export function containerKeyEventCB(evt: KeyboardEvent) {}
-setInterval(() => {
+
+export function checkAndSendGamepads() {
     for (let inputs of checkGamepads()) {
         client.session.send(inputs);
-        // console.log(inputs);
+        console.log(inputs);
     }
+}
+setInterval(() => {
+    checkAndSendGamepads();
 }, 25);
