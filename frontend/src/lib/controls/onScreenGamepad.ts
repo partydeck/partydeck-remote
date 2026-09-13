@@ -3,33 +3,37 @@ import {screenControllerVirtual} from "./gamepad";
 // All xy are 0-1.
 type GamepadLayout = {
     // X, Y
-    buttons: ({x: number, y: number, id?: number} | undefined)[] & {length: 10},
-    // 
-    sticks: {x: number, y: number, id?: number}[] & {length: 2}
+    buttons: ({x: number, y: number, pid?: number} | undefined)[] & {length: 15},
+    sticks: {x: number, y: number, pid?: number}[] & {length: 2}
 }
 
+// Pids are used to denote if a button is currently pressed, and if so, who is pressing it, so when they release, we release the button.
 const DefaultGamepadLayout: GamepadLayout = {
     buttons: [
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
     ],
     sticks: [
-        {x: 0, y: 0, id: undefined},
-        {x: 0, y: 0, id: undefined},
+        {x: 0, y: 0, pid: undefined},
+        {x: 0, y: 0, pid: undefined},
     ]
 }
 
 export class OnScreenGamepad {
     layout: GamepadLayout = DefaultGamepadLayout;
-    pointerDownPos: {[key: number]: {startX: number, startY: number, type: "sticks" | "buttons"}} = {};
 
     get stickSize(): number {
         let wWidth = window.innerWidth
@@ -50,7 +54,7 @@ export class OnScreenGamepad {
 
 
         for (let [sticks_idx, stick] of this.layout.sticks.entries()) {
-            if (!stick.id) continue;
+            if (stick?.pid == undefined) continue;
             let stickMotion: [number, number] = [
                 screenControllerVirtual.axes[sticks_idx*2+0] / 32768,
                 screenControllerVirtual.axes[sticks_idx*2+1] / 32768,
@@ -65,6 +69,8 @@ export class OnScreenGamepad {
                 start_stick_pos[1] + stickMotion[1] * this.stickSize,
             ]
 
+            ctx.save();
+
             // Background
             ctx.fillStyle = "#00000022";
             ctx.beginPath();
@@ -73,8 +79,8 @@ export class OnScreenGamepad {
             ctx.fill();
 
             // // Center dot
-            // ctx.fillStyle = "black";
             // ctx.beginPath();
+            // ctx.fillStyle = "black";
             // ctx.moveTo(start_stick_pos[0], start_stick_pos[1]);
             // ctx.arc(start_stick_pos[0], start_stick_pos[1], 10, 0, Math.PI*2);
             // ctx.fill();
@@ -90,62 +96,60 @@ export class OnScreenGamepad {
             ctx.strokeStyle = "#44449955";
             ctx.stroke();
 
-            // Background
+            // lil nub
             ctx.fillStyle = "#44444422";
             ctx.beginPath();
             ctx.moveTo(final_stick_pos[0], final_stick_pos[1]);
             ctx.arc(final_stick_pos[0], final_stick_pos[1], this.stickSize/5, 0, Math.PI*2);
             ctx.fill();
 
-
-            // ctx.beginPath();
-
+            ctx.restore();
         }
 
         
     }
 
     input(evt: PointerEvent) {
-
         let wWidth = window.innerWidth
         let wHeight = window.innerHeight
 
         let scaledX = evt.pageX / wWidth;
         let scaledY = evt.pageY / wHeight;
 
-        // console.log(evt.type, evt.pointerId)
-        if (evt.type == "pointerdown") {
-            // this.pointerDownPos[evt.pointerId] = {startX: scaledX, startY: scaledY, type: "sticks"}
+        if (evt.type == "pointerdown") (()=>{
             // loop over and try to make it a button. if not, try to make it a stick.
+
+            // Idk now to get a button, because like what size are they?
 
 
             // If we have to make it a stick.
             let stick_idx = (scaledX > 0.5)?1:0;
-            this.layout.sticks[stick_idx] = {x: scaledX, y: scaledY, id: evt.pointerId};
-            (evt.target as HTMLElement).setPointerCapture(evt.pointerId);
 
-        }
+            if (this.layout.sticks[stick_idx].pid != undefined) return;
+
+            this.layout.sticks[stick_idx] = {x: scaledX, y: scaledY, pid: evt.pointerId};
+            (evt.target as HTMLElement).setPointerCapture(evt.pointerId);
+        })();
+
         if (evt.type == "pointerup") {
-            // delete this.pointerDownPos[evt.pointerId];
             for (let [button_idx, button] of this.layout.buttons.entries()) {
-                if (button?.id == evt.pointerId) {
-                    button.id = undefined;
+                if (button?.pid === evt.pointerId) {
+                    button.pid = undefined;
                     screenControllerVirtual.buttons[button_idx].pressed = false;
                 }
             }
 
             for (let [sticks_idx, stick] of this.layout.sticks.entries()) {
-                if (stick?.id == evt.pointerId) {
-                    stick.id = undefined;
-                    screenControllerVirtual.axes[(sticks_idx-0)*2] = 0;
+                if (stick?.pid === evt.pointerId) {
+                    stick.pid = undefined;
+                    screenControllerVirtual.axes[(sticks_idx-0)*2+0] = 0;
                     screenControllerVirtual.axes[(sticks_idx-0)*2+1] = 0;
                 }
             }
         }
 
-        // if (evt.type == "pointermove") {
         for (let [sticks_idx, stick] of this.layout.sticks.entries()) {
-            if (stick?.id == evt.pointerId) {
+            if (stick?.pid === evt.pointerId) {
                 let [deltaX, deltaY] = [
                     (evt.pageX - stick.x*wWidth) / this.stickSize,
                     (evt.pageY - stick.y*wHeight) / this.stickSize,
@@ -161,7 +165,6 @@ export class OnScreenGamepad {
                 screenControllerVirtual.timestamp = performance.now();
             }
         }
-        // }
 
         this.paintCanvas(evt.target as HTMLCanvasElement);
     }
