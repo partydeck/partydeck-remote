@@ -4,7 +4,7 @@ import { screenControllerVirtual } from "./gamepad";
 // All xy are 0-1.
 type GamepadLayout = {
     // X, Y
-    buttons: ({x: number, y: number, w: number, h: number, pid?: number} | undefined)[] & {length: 15},
+    buttons: ({x: number, y: number, w: number, h: number, pid?: number, text: string} | undefined)[] & {length: 17},
     sticks: {x: number, y: number, pid?: number}[] & {length: 2}
 }
 
@@ -12,21 +12,23 @@ type GamepadLayout = {
 // W and H are values from min(height, width) so its square on any monitor.
 const DefaultGamepadLayout: GamepadLayout = {
     buttons: [
-        {x: 0.0, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.1, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.2, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.3, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.4, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.5, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.6, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.7, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.8, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.9, y: 0.0, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.0, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.1, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.2, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.3, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
-        {x: 0.4, y: 0.1, w: 0.1, h: 0.1, pid: undefined},
+        {x: 0.0, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'A'},
+        {x: 0.1, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'B'},
+        {x: 0.2, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'X'},
+        {x: 0.3, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'Y'},
+        {x: 0.4, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'LT'},
+        {x: 0.5, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'RT'},
+        {x: 0.6, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'LT2'},
+        {x: 0.7, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'RT2'},
+        {x: 0.8, y: 0.0, w: 0.1, h: 0.1, pid: undefined, text: 'Select'},
+        {x: 0.0, y: 0.1, w: 0.1, h: 0.1, pid: undefined, text: 'Start'},
+        {x: 0.1, y: 0.1, w: 0.1, h: 0.1, pid: undefined, text: 'Lstick'},
+        {x: 0.2, y: 0.1, w: 0.1, h: 0.1, pid: undefined, text: 'Rstick'},
+        {x: 0.3, y: 0.1, w: 0.1, h: 0.1, pid: undefined, text: '\u{2191}'},
+        {x: 0.4, y: 0.1, w: 0.1, h: 0.1, pid: undefined, text: '\u{2193}'},
+        {x: 0.5, y: 0.1, w: 0.1, h: 0.1, pid: undefined, text: '\u{2190}'},
+        {x: 0.6, y: 0.1, w: 0.1, h: 0.1, pid: undefined, text: '\u{2192}'},
+        {x: 0.7, y: 0.1, w: 0.1, h: 0.1, pid: undefined, text: 'Mode'},
     ],
     sticks: [
         {x: 0, y: 0, pid: undefined},
@@ -124,13 +126,26 @@ export class OnScreenGamepad {
             ctx.beginPath();
             ctx.fillStyle = `hsl(${button_idx/15*360}deg, 50%, 50%)`;
             ctx.roundRect(
-                button.x * wWidth, 
-                button?.y * wHeight, 
-                minScale(button?.w), 
-                minScale(button?.h), 
-                10
+                button.x * wWidth ,
+                button.y * wHeight,
+                minScale(button?.w),
+                minScale(button?.h),
+                minScale(0.01)
             );
             ctx.fill();
+
+            ctx.beginPath()
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle="black";
+            ctx.font = `${minScale(0.02)}px sans-serif`;
+            ctx.fillText(
+                // "ASD", 
+                button.text,
+                button.x * wWidth  + minScale(button?.w)/2,
+                button.y * wHeight + minScale(button?.h)/2
+            );
+            
 
             ctx.restore();
         }        
@@ -142,6 +157,9 @@ export class OnScreenGamepad {
 
         let scaledX = evt.pageX / wWidth;
         let scaledY = evt.pageY / wHeight;
+
+        (evt.target as HTMLElement).setPointerCapture(evt.pointerId);
+
 
         if (evt.type == "pointerdown") (()=>{
             // loop over and try to make it a button. if not, try to make it a stick.
@@ -171,7 +189,6 @@ export class OnScreenGamepad {
             if (this.layout.sticks[stick_idx].pid != undefined) return;
 
             this.layout.sticks[stick_idx] = {x: scaledX, y: scaledY, pid: evt.pointerId};
-            (evt.target as HTMLElement).setPointerCapture(evt.pointerId);
         })();
 
 
@@ -200,6 +217,9 @@ export class OnScreenGamepad {
             if (this.layoutMode) {
                 button.x = (evt.pageX-minScale(button.w)/2) / wWidth;
                 button.y = (evt.pageY-minScale(button.h)/2) / wHeight;
+
+                button.x = Math.max(0, Math.min(1-minScale(button.w)/wWidth, button.x));
+                button.y = Math.max(0, Math.min(1-minScale(button.h)/wHeight, button.y));
             }
         }
 

@@ -16,7 +16,7 @@ type gamepadState = {
 };
 
 type standardGamepadState = {
-    buttons: { pressed: boolean }[] & { length: 15 };
+    buttons: { pressed: boolean }[] & { length: 17 };
     axes: number[] & { length: 4 };
     timestamp: DOMHighResTimeStamp | undefined;
 };
@@ -29,6 +29,8 @@ const lastGamepadState: gamepadState = {
 
 const screenControllerVirtual: standardGamepadState = {
     buttons: [
+        { pressed: false },
+        { pressed: false },
         { pressed: false },
         { pressed: false },
         { pressed: false },
