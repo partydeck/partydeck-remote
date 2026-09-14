@@ -203,7 +203,7 @@ export class OnScreenGamepad {
 
             let dist_div = Math.max(Math.sqrt(deltaX**2 + deltaY**2), 1);
 
-            const clamp = (delta: number) => Math.min(Math.max((delta/dist_div)*32768, -32768), 32767);
+            const clamp = (delta: number) => Math.min(Math.max(Math.round((delta/dist_div)*32768), -32768), 32767);
             
             screenControllerVirtual.axes[(sticks_idx-0)*2+0] = clamp(deltaX);
             screenControllerVirtual.axes[(sticks_idx-0)*2+1] = clamp(deltaY);

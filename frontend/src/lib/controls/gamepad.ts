@@ -116,7 +116,7 @@ function checkGamepads(): RemoteInput[] {
                     linuxParsedHeader[
                         linux_name_button as linuxHeaderDefinedTypes
                     ],
-                input_value: axis_new,
+                input_value: Math.round(axis_new),
             });
         }
     }
