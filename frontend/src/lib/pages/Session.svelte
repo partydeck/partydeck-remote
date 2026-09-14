@@ -31,7 +31,12 @@
 
     let update_preview_interval: number | undefined = undefined;
     $effect(() => {
-        if (selectedStream == undefined || client.session.remoteStatus?.instances == undefined) {
+        client.session.remoteStatus?.instances;
+        selectedStream;
+
+        // console.log("B", selectedStream, client.session.remoteStatus?.instances, update_preview_interval);
+
+        if (selectedStream != undefined || client.session.remoteStatus?.instances == undefined) {
             if (update_preview_interval != undefined) {
                 clearInterval(update_preview_interval)
                 update_preview_interval = undefined;
@@ -39,6 +44,8 @@
         } else {
             let interval_callback = () => {
                 if (client.session.remoteStatus?.instances == undefined) return;
+
+                console.log("A")
 
                 for (let instance of client.session.remoteStatus.instances) {
                     client.session.send({
