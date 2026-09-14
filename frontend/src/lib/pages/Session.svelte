@@ -8,6 +8,9 @@
     let instances = $derived(
         client.session.remoteStatus?.instances ?? [],
     );
+    let instances_previews = $derived(
+        client.session.remotePreviews ?? {},
+    );
 
     let selectedStream = $state<number>();
     $effect(() => {
@@ -23,8 +26,31 @@
             return instance.id == selectedStream && instance.alive
         })
 
-
         if (!selectedInstanceAlive && selectedStream != undefined) selectedStream = undefined;
+    })
+
+    let update_preview_interval: number | undefined = undefined;
+    $effect(() => {
+        if ((selectedStream == undefined || client.session.remoteStatus?.instances == undefined) && update_preview_interval != undefined) {
+            clearInterval(update_preview_interval)
+            update_preview_interval = undefined;
+        } else {
+            let interval_callback = () => {
+                if (client.session.remoteStatus?.instances == undefined) return;
+
+                for (let instance of client.session.remoteStatus.instances) {
+                    client.session.send({
+                        type: "request_preview",
+                        id: instance.id
+                    });
+                }
+            };
+
+            update_preview_interval ??= ( () => {
+                interval_callback();
+                return setInterval(interval_callback, 15000);
+            })()
+        }
     })
 </script>
 
@@ -45,7 +71,8 @@
                         style={`--inst-color: ${instance.color}`}
                         disabled={!instance.alive}
                     >
-                        <div class="instance-preview"></div>
+                        <!-- svelte-ignore a11y_missing_attribute -->
+                        <div class="instance-preview"><img src={instances_previews[instance.id]} /></div>
                         <div class="instance-description">
                             {instance.name}
                         </div>

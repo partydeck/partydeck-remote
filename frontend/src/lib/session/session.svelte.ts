@@ -19,23 +19,24 @@ export type State =
 
 export class Session {
     channel = $state<RTCDataChannel>();
-    // mediaStream = $state<MediaStream>();
-    // state = $state<State>({ status: "preconnect" });
-    // remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
+    mediaStream = $state<MediaStream>();
+    state = $state<State>({ status: "preconnect" });
+    remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
 
     // TODO remove, testing code
-    mediaStream = $state<MediaStream>(new MediaStream());
-    state = $state<State>({ status: "ready" });
-    remoteStatus = $state<StatusStartedResponse | undefined>({
-        type: "status_started",
-        instances: [{
-            "id": 0,
-            "name": "Instance 1",
-            "color": "ASD",
-            "alive": true,
-        }],
-        has_controller_support: true,
-    });
+    // mediaStream = $state<MediaStream>(new MediaStream());
+    // state = $state<State>({ status: "ready" });
+    // remoteStatus = $state<StatusStartedResponse | undefined>({
+    //     type: "status_started",
+    //     instances: [{
+    //         "id": 0,
+    //         "name": "Instance 1",
+    //         "color": "ASD",
+    //         "alive": true,
+    //     }],
+    //     has_controller_support: true,
+    // });
+    remotePreviews = $state<{[key: number]: string}>({});
 
     iceCanidateCount = $state<number>(0);
     finishIceGathering = () => {};
@@ -117,6 +118,11 @@ export class Session {
             case "status_not_started":
                 this.state = { status: "start" };
                 this.remoteStatus = undefined;
+                break;
+
+            case "preview_instance":
+                this.remotePreviews[message.id] = message.data;
+                // console.log(message.data)
                 break;
 
             default:
@@ -242,6 +248,7 @@ export class Session {
                 statusInterval = setInterval(() => {
                     channel.send(JSON.stringify({ type: "status" }));
                 }, 500);
+                console.log(channel)
 
                 channel.removeEventListener("message", onopen);
                 channel.removeEventListener("open", onopen);
@@ -325,8 +332,9 @@ export class Session {
 }
 
 
+// needed on one of my devices, not on another both in the same dev container on the same software, idk
 declare global {
     interface RTCRtpReceiver {
-        jitterBufferTarget?: number;
+        jitterBufferTarget: number | null;
     }
 }

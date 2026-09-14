@@ -1,5 +1,6 @@
 export type StatusMessage = { type: "status" };
 export type SelectMessage = { type: "select"; id?: number };
+export type RequestPreviewMessage = { type: "request_preview", id: number }
 
 export type RemoteInput = {
     type: "remote_input";
@@ -7,7 +8,7 @@ export type RemoteInput = {
     input_code: Number; // TOO many options
     input_value: Number; // Too many options
 };
-export type RTCClientMessage = StatusMessage | SelectMessage | RemoteInput;
+export type RTCClientMessage = StatusMessage | SelectMessage | RemoteInput | RequestPreviewMessage;
 
 export type StatusNotStartedResponse = {
     type: "status_not_started";
@@ -22,5 +23,10 @@ export type StatusStartedResponse = {
     }[];
     has_controller_support: boolean;
 };
+export type PreviewInstanceResponse = {
+    type: "preview_instance";
+    id: number;
+    data: string;
+};
 export type RTCServerResponse =
-    StatusNotStartedResponse | StatusStartedResponse;
+    StatusNotStartedResponse | StatusStartedResponse | PreviewInstanceResponse;
