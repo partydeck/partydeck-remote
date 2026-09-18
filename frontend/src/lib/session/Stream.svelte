@@ -7,7 +7,6 @@
         Variable,
     } from "svelte-hero-icons";
     import "../controls/controls";
-    import { onScreenGamepad } from "../controls/onScreenGamepad";
     import Button from "../ui/Button.svelte";
     import ButtonGroup from "../ui/ButtonGroup.svelte";
     import ScreenController from "./ScreenController.svelte";
@@ -22,6 +21,7 @@
 
     let video = $state<HTMLVideoElement>();
     let controller = $state<{ focus?: () => void }>();
+    let layoutMode = $state(false);
 
     async function fullscreenStream() {
         controller?.focus?.();
@@ -49,7 +49,7 @@
                 controls={false}
             ></video>
 
-            <ScreenController bind:this={controller} />
+            <ScreenController bind:this={controller} bind:layoutMode />
         {:else}
             <div>
                 <p>Loading or shi</p>
@@ -74,10 +74,7 @@
             <Button
                 size="md-square"
                 radius="full"
-                onclick={() => {
-                    onScreenGamepad.layoutMode = !onScreenGamepad.layoutMode;
-                    console.log(onScreenGamepad.layoutMode);
-                }}
+                onclick={() => (layoutMode = !layoutMode)}
             >
                 <Icon src={Variable} solid size="28" />
             </Button>

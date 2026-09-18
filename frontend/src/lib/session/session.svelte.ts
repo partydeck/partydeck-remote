@@ -1,8 +1,10 @@
+import { SvelteMap } from "svelte/reactivity";
 import type {
     RTCClientMessage,
     RTCServerResponse,
     StatusStartedResponse,
 } from "../controls/remoteTypes";
+import type { Instance } from "./client.svelte";
 
 export type State =
     | { status: "preconnect" }
@@ -23,6 +25,16 @@ export class Session {
     state = $state<State>({ status: "preconnect" });
     remoteStatus = $state<StatusStartedResponse | undefined>(undefined);
 
+    previews = new SvelteMap<number, string>();
+
+    instances = $derived.by<Instance[]>(() => {
+        if (!this.remoteStatus) return [];
+        return this.remoteStatus.instances.map((inst) => ({
+            ...inst,
+            preview: this.previews.get(inst.id),
+        }));
+    });
+
     // TODO remove, testing code
     // mediaStream = $state<MediaStream>(new MediaStream());
     // state = $state<State>({ status: "ready" });
@@ -36,11 +48,10 @@ export class Session {
     //     }],
     //     has_controller_support: true,
     // });
-    remotePreviews = $state<{[key: number]: string}>({});
 
     iceCanidateCount = $state<number>(0);
     finishIceGathering = () => {};
-    closeRTC = () => {}
+    closeRTC = () => {};
 
     private getWsUrl({ code, offer }: { code: string; offer: string }): URL {
         const url = new URL(window.location.toString());
@@ -118,11 +129,12 @@ export class Session {
             case "status_not_started":
                 this.state = { status: "start" };
                 this.remoteStatus = undefined;
+                this.previews.clear();
                 break;
 
             case "preview_instance":
-                this.remotePreviews[message.id] = message.data;
-                // console.log(message.data)
+                this.previews.set(message.id, message.data);
+
                 break;
 
             default:
@@ -155,7 +167,9 @@ export class Session {
                 // { urls: ["stun:global.stun.twilio.com:3478"] },
             ],
         });
-        this.closeRTC = () => {rtc.close()}
+        this.closeRTC = () => {
+            rtc.close();
+        };
 
         this.iceCanidateCount = 0;
         rtc.onicecandidate = () => {
@@ -203,8 +217,10 @@ export class Session {
         rtc.addEventListener("track", (e) => {
             console.log("new track!");
             console.log(e);
-            
-            setInterval(() => {e.receiver.jitterBufferTarget = 0;}, 100);
+
+            setInterval(() => {
+                e.receiver.jitterBufferTarget = 0;
+            }, 100);
             this.mediaStream = e.streams[0];
         });
 
@@ -248,7 +264,7 @@ export class Session {
                 statusInterval = setInterval(() => {
                     channel.send(JSON.stringify({ type: "status" }));
                 }, 500);
-                console.log(channel)
+                console.log(channel);
 
                 channel.removeEventListener("message", onopen);
                 channel.removeEventListener("open", onopen);
@@ -327,10 +343,13 @@ export class Session {
     async closeSession() {
         this.closeRTC();
         // TODO close the webrtc connection / stop waiting for connection.
-        this.state = {"status": "preconnect"}
+        this.state = { status: "preconnect" };
+    }
+
+    instance(id: number): Instance | undefined {
+        return this.remoteStatus?.instances.find((i) => i.id == id);
     }
 }
-
 
 // needed on one of my devices, not on another both in the same dev container on the same software, idk
 declare global {

@@ -1,16 +1,10 @@
 <script lang="ts">
+    import { onMount } from "svelte";
     import { client } from "../session/client.svelte";
     import Stream from "../session/Stream.svelte";
 
     // does it almost feel like
     // nothing's changed at all?
-
-    let instances = $derived(
-        client.session.remoteStatus?.instances ?? [],
-    );
-    let instances_previews = $derived(
-        client.session.remotePreviews ?? {},
-    );
 
     let selectedStream = $state<number>();
     $effect(() => {
@@ -18,62 +12,43 @@
         // Todo should we have a option for enable / disable video stream here?
         client.session.send({ type: "select", id: selectedStream });
     });
-    $effect(() => { // TODO may run too often
-        client.session.remoteStatus;
-        
-        let selectedInstanceAlive = client.session.remoteStatus && 
-            client.session.remoteStatus?.instances.some((instance) => {
-            return instance.id == selectedStream && instance.alive
-        })
 
-        if (!selectedInstanceAlive && selectedStream != undefined) selectedStream = undefined;
-    })
-
-    let update_preview_interval: number | undefined = undefined;
     $effect(() => {
-        client.session.remoteStatus?.instances;
-        selectedStream;
+        let alive = client.session.remoteStatus?.instances.some(
+            (instance) => instance.id == selectedStream && instance.alive,
+        );
 
-        // console.log("B", selectedStream, client.session.remoteStatus?.instances, update_preview_interval);
+        if (!alive && selectedStream != undefined) selectedStream = undefined;
+    });
 
-        if (selectedStream != undefined || client.session.remoteStatus?.instances == undefined) {
-            if (update_preview_interval != undefined) {
-                clearInterval(update_preview_interval)
-                update_preview_interval = undefined;
-            }
-        } else {
-            let interval_callback = () => {
-                if (client.session.remoteStatus?.instances == undefined) return;
+    onMount(() => {
+        const requestPreview = () => {
+            client.session.remoteStatus?.instances.forEach((instance) => {
+                client.session.send({
+                    type: "request_preview",
+                    id: instance.id,
+                });
+            });
+        };
 
-                console.log("A")
+        setTimeout(requestPreview, 0.67 * 1000);
+        const interval = setInterval(requestPreview, 5 * 1000);
 
-                for (let instance of client.session.remoteStatus.instances) {
-                    client.session.send({
-                        type: "request_preview",
-                        id: instance.id
-                    });
-                }
-            };
-
-            update_preview_interval ??= (() => {
-                setTimeout(interval_callback, 500);
-                return setInterval(interval_callback, 5000);
-            })()
-        }
-    })
+        return () => clearInterval(interval);
+    });
 </script>
 
 <div class="session-layout">
     {#if selectedStream != undefined}
         <div class="session-container">
-            <Stream session={client.session} bind:selectedStream={selectedStream} />
+            <Stream session={client.session} bind:selectedStream />
         </div>
     {:else}
-        {#if !instances}
+        {#if !client.session.instances}
             WHERE ARE THEY???
         {:else}
             <div class="instances-grid">
-                {#each instances as instance}
+                {#each client.session.instances as instance}
                     <button
                         onclick={() => (selectedStream = instance.id)}
                         class="instance"
@@ -81,7 +56,9 @@
                         disabled={!instance.alive}
                     >
                         <!-- svelte-ignore a11y_missing_attribute -->
-                        <div class="instance-preview"><img src={instances_previews[instance.id]} /></div>
+                        <div class="instance-preview">
+                            <img src={instance.preview} />
+                        </div>
                         <div class="instance-description">
                             {instance.name}
                         </div>
@@ -127,7 +104,11 @@
         }
 
         &:disabled {
-            --inst-color-mixed: color-mix(in oklab, var(--inst-color), #000 70%);
+            --inst-color-mixed: color-mix(
+                in oklab,
+                var(--inst-color),
+                #000 70%
+            );
             border-bottom: 5px solid red;
             margin-bottom: -5px;
         }

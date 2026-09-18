@@ -5,6 +5,7 @@ export interface Instance {
     name: string;
     color: String;
     alive: boolean;
+    preview?: string;
 }
 
 export class Client {
@@ -23,8 +24,6 @@ export class Client {
             throw e;
         });
     }
-
-    
 
     get ready() {
         return (
