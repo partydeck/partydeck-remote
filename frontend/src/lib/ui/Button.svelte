@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import { Icon, type IconSource } from "svelte-hero-icons";
     import type { ClassValue, HTMLButtonAttributes } from "svelte/elements";
 
     const colors = {
@@ -25,6 +26,7 @@
         color?: keyof typeof colors;
         size?: keyof typeof sizes;
         radius?: keyof typeof radii;
+        icon?: IconSource;
         children?: Snippet;
         class?: ClassValue;
     }
@@ -33,6 +35,7 @@
         color = "secondary",
         size = "lg",
         radius = "md",
+        icon,
         children,
         class: clazz,
         ...rest
@@ -43,6 +46,9 @@
     class={["btn", colors[color], sizes[size], radii[radius], clazz]}
     {...rest}
 >
+    {#if icon}
+        <Icon src={icon} size="18" mini class="text-mist-400" />
+    {/if}
     {@render children?.()}
 </button>
 
@@ -53,29 +59,37 @@
         width: max-content;
         cursor: pointer;
         background-clip: padding-box;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: calc(var(--spacing) * 1);
+        font-weight: var(--font-weight-medium);
     }
 
     .btn-primary {
         background-color: var(--color-accent);
         color: var(--color-on-accent);
+        box-shadow: 0px 1.5px 0px 0px inset var(--color-mist-50);
+        border: 1px solid var(--color-dark-accent);
 
         &:hover {
-            filter: brightness(90%);
+            filter: brightness(80%);
         }
 
         &:active {
             transition: 0s;
-            filter: brightness(80%);
-            box-shadow: none;
+            filter: brightness(70%);
         }
     }
 
     .btn-secondary {
         background-color: var(--color-container-1);
+        border: 1px solid var(--color-mist-950);
+        box-shadow: 0 1px 0 0px inset var(--color-mist-600);
         color: var(--color-on-container);
 
         &:hover {
-            background-color: var(--color-container-2);
+            background-color: var(--color-container-0);
             color: var(--color-text-base);
         }
     }

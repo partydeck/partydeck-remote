@@ -1,5 +1,12 @@
 <script lang="ts">
-    import { ArrowPath, ArrowRight, Check, ExclamationTriangle, Home, Icon } from "svelte-hero-icons";
+    import {
+        ArrowLeft,
+        ArrowPath,
+        ArrowRight,
+        Check,
+        ExclamationTriangle,
+        Icon,
+    } from "svelte-hero-icons";
     import { client } from "../session/client.svelte";
     import type { State } from "../session/session.svelte";
     import Button from "../ui/Button.svelte";
@@ -60,71 +67,79 @@
         {#if client.session.state.status == "failed"}
             {client.session.state.message}
         {/if}
-        <div class="flex flex-row items-center gap-2 w-96">
-            <div
-                class={[
-                    "rounded-xl w-9 h-9 grid place-items-center",
-                    "text-zinc-400",
-                ]}
-            >
-                {#if client.session.state.status == "start" || client.session.state.status == "failed"}
-                    <div class={["w-6 h-6"]}>
-                        <Icon src={
-                            {start: Check, failed: ExclamationTriangle}[client.session.state.status]
-                        } mini />
-                    </div>
-                {:else}
-                    <div class={["animate-spin", "w-6 h-6"]}>
-                        <Icon src={ArrowPath} mini />
-                    </div>
-                {/if}
-            </div>
-            <div class="flex flex-col">
-                {#if client.session.state.status == "start"}
-                    <div class="font-medium text-lg tracking-tight">
-                        Connected!
-                    </div>
-                {:else}
-                    <div class="font-medium text-lg tracking-tight">
-                        Connecting
-                    </div>
-                {/if}
+        <div class="flex flex-col gap-8 items-center">
+            <div class="flex flex-row items-center gap-2">
+                <div
+                    class={[
+                        "rounded-xl w-9 h-9 grid place-items-center",
+                        "text-zinc-400",
+                    ]}
+                >
+                    {#if client.session.state.status == "start" || client.session.state.status == "failed"}
+                        <div class={["w-6 h-6"]}>
+                            <Icon
+                                src={{
+                                    start: Check,
+                                    failed: ExclamationTriangle,
+                                }[client.session.state.status]}
+                                mini
+                            />
+                        </div>
+                    {:else}
+                        <div class={["animate-spin", "w-6 h-6"]}>
+                            <Icon src={ArrowPath} mini />
+                        </div>
+                    {/if}
+                </div>
+                <div class="flex flex-col">
+                    {#if client.session.state.status == "start"}
+                        <div class="font-medium text-lg tracking-tight">
+                            Connected!
+                        </div>
+                    {:else}
+                        <div class="font-medium text-lg tracking-tight">
+                            Connecting
+                        </div>
+                    {/if}
 
-                {#if client.session.state.status == "ice"}
-                    <div class="text-sm text-zinc-400">
-                        {messages[client.session.state.status] +
-                            " - " +
-                            client.session.iceCanidateCount}
-                    </div>
-                    <Button
-                        size="md"
-                        radius="md"
-                        color="primary"
-                        onclick={() => client.session.finishIceGathering?.()}
-                    >
-                        Skip gathering
-                    </Button>
-                
-                {:else}
-                    <div class="text-sm text-zinc-400">
-                        {messages[client.session.state.status]}
-                    </div>
-                {/if}
-                {#if client.session.state.status == "failed" || client.session.state.status == "start" }
-                    <Button
-                        size="md"
-                        radius="md"
-                        color="primary"
-                        onclick={() => {client.session.closeSession()}}
-                    >
-                        <Icon class={["w-6 h-6 inline"]} src={
-                            Home
-                        } mini /> Home
-                    </Button>
-                {/if}
+                    {#if client.session.state.status == "ice"}
+                        <div class="text-sm text-zinc-400">
+                            {messages[client.session.state.status] +
+                                " - " +
+                                client.session.iceCanidateCount}
+                        </div>
+                    {:else}
+                        <div class="text-sm text-zinc-400">
+                            {messages[client.session.state.status]}
+                        </div>
+                    {/if}
 
-                <!-- TODO add a "skip" button after a single ice canidate is avaliable so people can try to just skip to the connection with less ice canidates. The channel may fail, but oh well, you took that risk. -->
+                    <!-- TODO add a "skip" button after a single ice canidate is avaliable so people can try to just skip to the connection with less ice canidates. The channel may fail, but oh well, you took that risk. -->
+                </div>
             </div>
+
+            {#if client.session.state.status == "ice"}
+                <Button
+                    size="md"
+                    radius="md"
+                    color="primary"
+                    onclick={() => client.session.finishIceGathering?.()}
+                >
+                    Skip gathering
+                </Button>
+            {:else}
+                <Button
+                    size="md"
+                    radius="md"
+                    color="secondary"
+                    onclick={() => {
+                        client.session.closeSession();
+                    }}
+                    icon={ArrowLeft}
+                >
+                    Back
+                </Button>
+            {/if}
         </div>
     {/if}
 </div>

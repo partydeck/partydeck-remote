@@ -3,6 +3,10 @@
 
 @theme {
     --color-bg: light-dark(var(--color-mist-50), var(--color-mist-900));
+    --color-container-0: light-dark(
+        var(--color-mist-100),
+        var(--color-mist-700)
+    );
     --color-container-1: light-dark(
         var(--color-mist-100),
         var(--color-mist-800)
@@ -24,11 +28,15 @@
     );
     --color-accent: light-dark(
         var(--color-emerald-500),
-        var(--color-emerald-100)
+        var(--color-emerald-300)
     );
     --color-accent-2: light-dark(
         var(--color-emerald-400),
-        var(--color-emerald-200)
+        var(--color-emerald-400)
+    );
+    --color-dark-accent: light-dark(
+        var(--color-emerald-300),
+        var(--color-emerald-900)
     );
     --color-on-accent: light-dark(var(--color-zinc-100), var(--color-zinc-900));
     --font-sans: "DM Sans", serif;

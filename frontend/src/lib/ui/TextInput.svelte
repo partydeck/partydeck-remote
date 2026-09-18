@@ -47,7 +47,8 @@
         background: var(--color-container-1);
         color: var(--color-on-container);
         border-radius: var(--radius-md);
-        border: 1px solid var(--color-border-1);
+        box-shadow: 0 1px 0 0 inset var(--color-mist-700);
+        border: 1px solid var(--color-mist-950);
 
         &:focus {
             outline: none;
@@ -59,6 +60,6 @@
     }
 
     .input-lg {
-        padding: calc(var(--spacing) * 2.25) calc(var(--spacing) * 5);
+        padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5);
     }
 </style>
