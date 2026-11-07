@@ -13,16 +13,18 @@
 
     interface Props {
         layoutMode?: boolean;
+        touchMode?: boolean;
     }
 
-    let { layoutMode = $bindable(false) }: Props = $props();
+    let { layoutMode = $bindable(false), touchMode = $bindable(false) }: Props = $props();
 
     let inputSurface = $state<HTMLCanvasElement>();
-    let touchMode = $state(false);
 
     export async function focus() {
+        if (!touchMode) {
+            await inputSurface?.requestPointerLock();
+        }
         await navigator?.keyboard?.lock();
-        await inputSurface?.requestPointerLock();
     }
 
     const keyEvent = (evt: KeyboardEvent) => {
@@ -31,9 +33,13 @@
     };
 
     const pointerEvent = (evt: PointerEvent) => {
-        input(evt);
-        for (let inputs of translateMouseEvent(evt)) {
-            client.session.send(inputs);
+        if (touchMode) {
+            input(evt);
+        } else {
+            for (let inputs of translateMouseEvent(evt)) {
+                client.session.send(inputs);
+            }
+            paintCanvas(evt.target as HTMLCanvasElement);
         }
     };
 
@@ -57,6 +63,8 @@
 
         let ctx = canvas.getContext("2d", { alpha: true });
         if (!ctx) return;
+
+        if (!touchMode) return;
 
         for (let [sticks_idx, stick] of layout.sticks.entries()) {
             if (stick?.pid == undefined) continue;
@@ -158,8 +166,10 @@
         let scaledX = evt.pageX / wWidth;
         let scaledY = evt.pageY / wHeight;
 
-        (evt.target as HTMLElement).setPointerCapture(evt.pointerId);
-
+        try {
+            (evt.target as HTMLElement).setPointerCapture(evt.pointerId);
+        } catch {}
+        
         if (evt.type == "pointerdown")
             (() => {
                 // loop over and try to make it a button. if not, try to make it a stick.
@@ -278,9 +288,18 @@
 <canvas
     bind:this={inputSurface}
     tabindex="0"
-    aria-label="Move yo mouse here. If you are blind why are you using this app"
     onclick={focus}
     onpointerup={pointerEvent}
     onpointerdown={pointerEvent}
     onpointermove={pointerEvent}
 ></canvas>
+
+<style>
+    canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        outline: none;
+    }
+</style>

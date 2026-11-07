@@ -20,12 +20,14 @@
     let { session, selectedStream = $bindable() }: Props = $props();
 
     let video = $state<HTMLVideoElement>();
+    let videoContainer = $state<HTMLDivElement>();
     let controller = $state<{ focus?: () => void }>();
     let layoutMode = $state(false);
+    let touchMode = $state(false);
 
     async function fullscreenStream() {
         controller?.focus?.();
-        video?.requestFullscreen();
+        videoContainer?.requestFullscreen();
     }
 
     $effect(() => {
@@ -38,7 +40,7 @@
 <!--svelte-ignore a11y_click_events_have_key_events-->
 <div class="stream-container">
     <!--svelte-ignore a11y_no_static_element_interactions-->
-    <div class="video-container">
+    <div class="video-container" bind:this={videoContainer}>
         {#if session.mediaStream}
             <video
                 bind:this={video}
@@ -49,7 +51,7 @@
                 controls={false}
             ></video>
 
-            <ScreenController bind:this={controller} bind:layoutMode />
+            <ScreenController bind:this={controller} bind:layoutMode bind:touchMode />
         {:else}
             <div>
                 <p>Loading or shi</p>
@@ -68,7 +70,7 @@
             >
                 <Icon src={ArrowLeft} solid size="28" />
             </Button>
-            <Button size="md-square" radius="full">
+            <Button size="md-square" radius="full" onclick={() => {touchMode = !touchMode}}>
                 <Icon src={Cog6Tooth} solid size="28" />
             </Button>
             <Button
@@ -116,13 +118,6 @@
         min-height: 0;
     }
 
-    canvas {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        outline: none;
-    }
 
     .stream-controls {
         position: relative;

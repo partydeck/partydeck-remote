@@ -23,6 +23,7 @@
 
     onMount(() => {
         const requestPreview = () => {
+            if (selectedStream != undefined) return;
             client.session.remoteStatus?.instances.forEach((instance) => {
                 client.session.send({
                     type: "request_preview",
@@ -116,6 +117,9 @@
     .instance-preview {
         flex: 1 1;
         background-color: var(--color-container-2);
+        display: flex;
+        justify-content: center;
+        align-items: center;
     }
 
     .instance-description {
@@ -123,8 +127,6 @@
         border-top: 1px solid var(--color-border-1);
         background: var(--inst-color-mixed);
         color: contrast-color(var(--inst-color-mixed));
-
-        /* background: var(--color-container-1); */
     }
 
     .session-container {
