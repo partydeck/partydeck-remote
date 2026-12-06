@@ -2,9 +2,9 @@ import { linuxParsedHeader } from "./key_mappings.json" with { type: "json" };
 import type { RemoteInput } from "./remoteTypes";
 
 export function translateMouseEvent(evt: MouseEvent): RemoteInput[] {
-    let isButtonEvent = evt.type == "mouseup" || evt.type == "mousedown";
+    let isButtonEvent = evt.type == "mouseup" || evt.type == "mousedown" || evt.type == "pointerup" || evt.type == "pointerdown";
     if (isButtonEvent) {
-        let buttonUpdateDown = evt.type == "mousedown";
+        let buttonUpdateDown = evt.type == "mousedown" || evt.type == "pointerdown";
 
         let buttonLinux = 0;
         switch (evt.button) {
